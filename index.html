@@ -27,11 +27,18 @@
 
   <div id="hud" hidden>
     <div class="hud-box hud-score"><span class="lbl">盛り玉</span><b id="hudScore">0</b></div>
-    <div class="hud-box hud-time"><span class="lbl">のこり</span><b id="hudTime">60</b></div>
+    <div class="hud-box hud-time"><span class="lbl">のこり</span><b id="hudTime">30</b></div>
     <div class="hud-box hud-spill"><span class="lbl">こぼれ</span><b id="hudSpill">0</b><small id="hudSpillMax">/40</small>
       <div class="meter"><i id="spillBar"></i></div>
     </div>
     <div class="mapbox"><canvas id="map" width="144" height="96" aria-label="上から見た箱"></canvas><span id="mapH">山 0.0cm</span></div>
+    <div id="phaseTag">前半 出玉タイム</div>
+  </div>
+
+  <div id="handbar" hidden>
+    <button id="handMinus" class="hb-btn" aria-label="つかむ数を減らす">−</button>
+    <div class="hb-num"><span>つかむ数</span><b id="handN">5</b><small>玉</small></div>
+    <button id="handPlus" class="hb-btn" aria-label="つかむ数を増やす">＋</button>
   </div>
 
   <div id="msg" aria-live="polite"></div>
@@ -51,12 +58,12 @@
   <section id="howto" class="screen" hidden>
     <h2>あそびかた</h2>
     <ol>
-      <li><b>画面を押している間</b>、下皿から玉が出ます。長く押すほど勢いが増します。</li>
-      <li>押したまま<b>スライド</b>すると、ドル箱が前後左右に動きます。黄色い輪が玉の落ちる場所です。</li>
+      <li><b>前半 <span data-pour-time>30</span>秒は出玉タイム。</b>画面を押している間、下皿から玉が出ます。押したまま<b>スライド</b>するとドル箱が動きます（黄色い輪が落ちる場所）。</li>
+      <li><b>後半 <span data-hand-time>45</span>秒は手盛りタイム。</b>手で玉をつかんで、山の上に<b>そっと置いて</b>いきます。スライドで手を動かし、<b>指を離すと置く</b>。</li>
+      <li>下の <b>−／＋</b> で、一度につかむ数（1〜<span data-hand-max>15</span>玉）を選べます。たくさんつかむと速いけれど、手がふるえて玉が転がり落ちやすい。<b>てっぺんは少しずつ</b>がコツ。</li>
       <li>右上の地図は箱を上から見たもの。<b>青いところ</b>が低く、<b>赤いところ</b>は縁より高く盛れています。</li>
-      <li>制限時間は <b data-game-time>60</b>秒。終わったときに箱に乗っている玉の数がスコアです。</li>
-      <li>こぼした玉が <b data-spill-limit>40</b>個 になると、その場で終了！ 箱を急に動かすと山が崩れます。</li>
-      <li class="pc">PC：マウスでも同じ操作。キーボードなら 矢印キーで移動、スペースで玉を出す。</li>
+      <li>終わったときに箱に乗っている玉の数がスコア。こぼした玉が <b data-spill-limit>40</b>個 になると、その場で終了！</li>
+      <li class="pc">PC：マウスでも同じ操作。キーボードなら 矢印キーで移動、スペースで玉を出す／置く、Q・E（または数字キー・ホイール）でつかむ数。</li>
     </ol>
     <button class="btn btn-main" id="howtoClose">わかった！</button>
   </section>

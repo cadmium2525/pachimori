@@ -23,6 +23,8 @@ export class World {
     this.touch = new Uint8Array(M);    // 直前のサブステップで触れていた数（箱・床は 3 と数える）
     this.sleep = new Uint8Array(M);
     this.still = new Uint16Array(M);
+    // 眠る判定の基準位置（小刻みに震えていても、ここから離れなければ止まっているとみなす）
+    this.ax = new Float32Array(M); this.ay = new Float32Array(M); this.az = new Float32Array(M);
     this.vprev = new Float32Array(M);
     this.tag = new Uint8Array(M);      // ゲーム側の印（1 = こぼれた）
     this.age = new Float32Array(M);    // こぼれてからの時間など
@@ -41,12 +43,14 @@ export class World {
     this.splashK = opts.splashK ?? 0.01;
     this.maxSpeed = opts.maxSpeed ?? 70;
     this.maxSpeedTouch = opts.maxSpeedTouch ?? 18;
-    this.sleepSpeed = opts.sleepSpeed ?? 0.9;
-    this.sleepFrames = opts.sleepFrames ?? 20;
-    this.wakeSpeed = opts.wakeSpeed ?? 5;
+    this.sleepDist = opts.sleepDist ?? 0.05;
+    this.sleepFrames = opts.sleepFrames ?? 24;
+    this.wakeSpeed = opts.wakeSpeed ?? 8;    // 起きている玉の小さなふるえでは起こさない
     this.wakeAccel = opts.wakeAccel ?? 90;
     this.impactSpeed = opts.impactSpeed ?? 6;       // これより速い横すべりは
     this.impactFriction = opts.impactFriction ?? 0.3; // この割合だけ打ち消す
+    this.stabMargin = opts.stabMargin ?? 0.9;  // 大きいほど山の斜面がゆるくなる
+    this.altOrder = opts.altOrder ?? 2;      // 解く順番：0 固定、1 サブステップごと、2 フレームごとに逆順（左右のかたよりを消す）
 
     // 箱：中心 (bx, bz)、床の上面が y = 0
     this.box = opts.box;
@@ -128,7 +132,6 @@ export class World {
   wake(i) {
     if (!this.sleep[i]) return;
     this.sleep[i] = 0; this.still[i] = 0;
-    this.px[i] = this.x[i]; this.py[i] = this.y[i]; this.pz[i] = this.z[i];
     this.woken[this.nWoken++] = i;
   }
 
@@ -152,7 +155,6 @@ export class World {
               const dx = x[i] - x[j], dy = y[i] - y[j], dz = z[i] - z[j];
               if (dx * dx + dy * dy + dz * dz < r2) {
                 sleep[j] = 0; this.still[j] = 0;
-                this.px[j] = x[j]; this.py[j] = y[j]; this.pz[j] = z[j];
               }
             }
           }
@@ -191,12 +193,10 @@ export class World {
           if (d2 >= D2 || d2 < 1e-12) continue;
           // 速い玉が当たったり、深くめり込んだりしたら起こす
           const deep = d2 < deep2;
-          if (si) {
-            const vx = x[j] - px[j], vy = y[j] - py[j], vz = z[j] - pz[j];
-            if (deep || vx * vx + vy * vy + vz * vz > wake2) { this.wake(i); si = 0; }
-          } else if (sj) {
-            const vx = x[i] - px[i], vy = y[i] - py[i], vz = z[i] - pz[i];
-            if (deep || vx * vx + vy * vy + vz * vz > wake2) { this.wake(j); sj = 0; }
+          if (si || sj) {
+            // 相手との速さの差で判断（眠っている玉も箱といっしょに動いている）
+            const vx = (x[j] - px[j]) - (x[i] - px[i]), vy = (y[j] - py[j]) - (y[i] - py[i]), vz = (z[j] - pz[j]) - (z[i] - pz[i]);
+            if (deep || vx * vx + vy * vy + vz * vz > wake2) { if (si) { this.wake(i); si = 0; } else { this.wake(j); sj = 0; } }
           }
           let wi, wj;
           if (si) { wi = 0; wj = 1; }
@@ -323,9 +323,10 @@ export class World {
       const n = this.n;
       for (let i = 0; i < n; i++) {
         if (sleep[i]) {
-          // 眠っている玉は箱に乗ったまま動く
-          if (!this.tag[i]) { x[i] += dbx; z[i] += dbz; }
-          px[i] = x[i]; py[i] = y[i]; pz[i] = z[i];
+          // 眠っている玉は箱に乗ったまま動く（速さも箱と同じ。上の玉が置いていかれないように）
+          if (!this.tag[i]) { x[i] += dbx; z[i] += dbz; px[i] = x[i] - dbx; pz[i] = z[i] - dbz; }
+          else { px[i] = x[i]; pz[i] = z[i]; }
+          py[i] = y[i];
           continue;
         }
         let vx = x[i] - px[i], vy = y[i] - py[i], vz = z[i] - pz[i];
@@ -339,22 +340,28 @@ export class World {
         touch[i] = 0;
       }
       this.buildGrid();
-      this.solvePairs(h, s & 1);
+      this.solvePairs(h, this.altOrder === 0 ? 0 : this.altOrder === 2 ? (this.frame & 1) : (s & 1));
       this.solveBox(dbx, dbz);
       this.solveFloor();
       if (this.nWoken) this.wakeNeighbors();
     }
     // 眠る・着地の判定
     const n = this.n;
-    const ss2 = (this.sleepSpeed * h) ** 2;
+    const sd2 = this.sleepDist * this.sleepDist;
+    const { ax, ay, az, still } = this;
     let impacts = 0, impX = 0, pow = 0;
     for (let i = 0; i < n; i++) {
       if (sleep[i]) { this.vprev[i] = 0; continue; }
       const vx = x[i] - px[i], vy = y[i] - py[i], vz = z[i] - pz[i];
       const v2 = vx * vx + vy * vy + vz * vz;
-      if (v2 < ss2 && touch[i] >= 3) {
-        if (++this.still[i] >= this.sleepFrames) sleep[i] = 1;
-      } else this.still[i] = 0;
+      if (touch[i] >= 3) {
+        if (still[i] === 0) { ax[i] = x[i]; ay[i] = y[i]; az[i] = z[i]; still[i] = 1; }
+        else {
+          const ex = x[i] - ax[i], ey = y[i] - ay[i], ez = z[i] - az[i];
+          if (ex * ex + ey * ey + ez * ez < sd2) { if (++still[i] >= this.sleepFrames) sleep[i] = 1; }
+          else still[i] = 0;
+        }
+      } else still[i] = 0;
       const v = Math.sqrt(v2) / h;
       if (this.vprev[i] > 25 && v < this.vprev[i] * 0.45) { impacts++; impX += x[i]; pow = Math.max(pow, this.vprev[i]); }
       this.vprev[i] = v;
@@ -366,43 +373,61 @@ export class World {
     this.checkSupport();
   }
 
-  // 眠っている玉の下の支えがなくなっていたら起こす（宙に浮かないように）
+  // 眠っている玉が「支えの上に乗っているか」を調べ、乗っていなければ起こす。
+  // 下で触れている玉（と箱の壁）の向きを真上から見て、玉の中心がそれらに囲まれていれば安定。
+  // 向きのすき間が半周（π − stabMargin）以上あると、そちらへ転がり落ちるはずなので眠らせない。
   checkSupport() {
     const { n, x, y, z, gw, gh, gd, cellStart, cellOf, sorted, sleep } = this;
     const b = this.box, bx = this.bx, bz = this.bz;
-    const hi = b.w / 2, di = b.d / 2;
+    const hi = b.w / 2, di = b.d / 2, ho = hi + b.wall, dO = di + b.wall;
     const near2 = (D + 0.06) ** 2;
+    const lim = Math.PI - this.stabMargin;
+    const ang = this._ang || (this._ang = new Float64Array(64));
     this.buildGrid();
     for (let i = 0; i < n; i++) {
       if (!sleep[i]) continue;
       const xi = x[i], yi = y[i], zi = z[i];
-      let sup = 0;
-      if (yi < R + 0.08 || yi < this.floorY + R + 0.08) sup = 3;
-      else {
-        const lx = Math.abs(xi - bx), lz = Math.abs(zi - bz);
-        if (yi < b.h + R && ((lx > hi - R - 0.08 && lx < hi + b.wall + R) || (lz > di - R - 0.08 && lz < di + b.wall + R))) sup++;
+      if (yi < R + 0.08 || yi < this.floorY + R + 0.08) continue;          // 箱の底・ホールの床
+      const sx = xi - bx, sz = zi - bz, lx = Math.abs(sx), lz = Math.abs(sz);
+      let k = 0, center = false;
+      // 箱のふち（壁の上面）
+      if (lx <= ho && lz <= dO && (lx >= hi || lz >= di)) {
+        if (yi < b.h + R + 0.08 && yi > b.h) continue;                      // 壁の上に乗っている
       }
-      if (sup < 3) {
-        const c = cellOf[i], cx = c % gw, cy = ((c / gw) | 0) % gh, cz = (c / (gw * gh)) | 0;
-        outer:
-        for (let nz = cz - 1; nz <= cz + 1; nz++) {
-          if (nz < 0 || nz >= gd) continue;
-          for (let ny = cy - 1; ny <= cy; ny++) {
-            if (ny < 0) continue;
-            for (let nx = cx - 1; nx <= cx + 1; nx++) {
-              if (nx < 0 || nx >= gw) continue;
-              const nc = (nz * gh + ny) * gw + nx;
-              for (let s = cellStart[nc], e = cellStart[nc + 1]; s < e; s++) {
-                const j = sorted[s];
-                if (j === i || y[j] > yi - R * 0.2) continue;
-                const dx = xi - x[j], dy = yi - y[j], dz = zi - z[j];
-                if (dx * dx + dy * dy + dz * dz < near2) { if (++sup >= 3) break outer; }
-              }
+      if (lx < ho && lz < dO) {
+        // 壁の内側の面（ふちより下）や、ふちの角
+        if (lx > hi - R - 0.06 && lx < hi && lz < di + 0.01 && yi < b.h + R + 0.06) ang[k++] = sx > 0 ? 0 : Math.PI;
+        if (lz > di - R - 0.06 && lz < di && lx < hi + 0.01 && yi < b.h + R + 0.06) ang[k++] = sz > 0 ? Math.PI / 2 : -Math.PI / 2;
+      }
+      const c = cellOf[i], cx = c % gw, cy = ((c / gw) | 0) % gh, cz = (c / (gw * gh)) | 0;
+      for (let nz = cz - 1; nz <= cz + 1 && !center; nz++) {
+        if (nz < 0 || nz >= gd) continue;
+        for (let ny = cy - 1; ny <= cy && !center; ny++) {
+          if (ny < 0) continue;
+          for (let nx = cx - 1; nx <= cx + 1; nx++) {
+            if (nx < 0 || nx >= gw) continue;
+            const nc = (nz * gh + ny) * gw + nx;
+            for (let s = cellStart[nc], e = cellStart[nc + 1]; s < e; s++) {
+              const j = sorted[s];
+              if (j === i || y[j] > yi - 0.05) continue;
+              const dx = x[j] - xi, dy = y[j] - yi, dz = z[j] - zi;
+              if (dx * dx + dy * dy + dz * dz >= near2) continue;
+              if (dx * dx + dz * dz < 0.01) { center = true; break; }       // ほぼ真下
+              if (k < 64) ang[k++] = Math.atan2(dz, dx);
             }
+            if (center) break;
           }
         }
       }
-      if (sup < 3) { sleep[i] = 0; this.still[i] = 0; }
+      if (center) continue;
+      let ok = false;
+      if (k >= 2) {
+        const a = ang.subarray(0, k).sort();
+        let gap = a[0] + Math.PI * 2 - a[k - 1];
+        for (let m = 1; m < k && gap < lim; m++) { const g = a[m] - a[m - 1]; if (g > gap) gap = g; }
+        ok = gap < lim;
+      }
+      if (!ok) { sleep[i] = 0; this.still[i] = 0; }
     }
   }
 

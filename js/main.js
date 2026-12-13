@@ -4,8 +4,9 @@ import { Scene3D } from './scene3d.js';
 import { Sound } from './audio.js';
 import {
   BOX, BOX_HALF_W, BOX_HALF_D, FLOOR_Y, SPOUT, BOX_RANGE_X, BOX_RANGE_Z,
-  GAME_TIME, SPILL_LIMIT, CM_PER_UNIT, rankOf,
+  POUR_TIME, HAND_TIME, HAND_MAX, HAND_START, SPILL_LIMIT, CM_PER_UNIT, rankOf,
 } from './config.js';
+import { HAND_RANGE_X, HAND_RANGE_Z, HAND_OFFSETS, planDrop, dropBalls, handWobble, refillTime } from './hand.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = document.body;
@@ -24,16 +25,25 @@ const ui = {
   resHead: $('resHead'), resScore: $('resScore'), resRank: $('resRank'), resComment: $('resComment'), resNew: $('resNew'),
   resHeight: $('resHeight'), resSpill: $('resSpill'), resBest: $('resBest'),
   mute: $('muteBtn'),
+  phaseTag: $('phaseTag'),
+  handbar: $('handbar'), handN: $('handN'), handMinus: $('handMinus'), handPlus: $('handPlus'),
 };
 ui.spillMax.textContent = `/${SPILL_LIMIT}`;
 document.querySelectorAll('[data-spill-limit]').forEach((e) => { e.textContent = SPILL_LIMIT; });
-document.querySelectorAll('[data-game-time]').forEach((e) => { e.textContent = GAME_TIME; });
+document.querySelectorAll('[data-pour-time]').forEach((e) => { e.textContent = POUR_TIME; });
+document.querySelectorAll('[data-hand-time]').forEach((e) => { e.textContent = HAND_TIME; });
+document.querySelectorAll('[data-hand-max]').forEach((e) => { e.textContent = HAND_MAX; });
+const HINT_POUR = '押すと玉が出る ／ 押したままスライドでドル箱が動く';
+const HINT_HAND = 'スライドで手を動かす ／ 指を離すと玉を置く';
+const SHIFT_TIME = 2.4;   // 前半から後半へ切り替わる間（秒）
+const PULL_Z = 6;         // 後半は箱を台の下から手前へ引き出す（下皿の陰にならないように）
 
 const S = {
   phase: 'title',
   world: null,
   t: 0,
-  timeLeft: GAME_TIME,
+  timeLeft: POUR_TIME,
+  camMode: 'pour',
   pouring: false, pourHeld: 0, pourAcc: 0, jaraT: 0,
   fx: 0, fz: 0,          // 指で決めた箱の位置
   tx: 0, tz: 0, vx: 0, vz: 0, // 実際に動かす箱の位置と速さ
@@ -45,6 +55,8 @@ const S = {
   shown: {},
   demoT: 0,
   mapT: 0,
+  // 後半の手（位置は箱の中心から）
+  hand: { x: 0, z: 0, n: HAND_START, ready: 1, t: 0, y: 0, open: 0, queued: false, plan: null, pts: [], placed: 0, drops: 0 },
 };
 
 // ---------- 画面の大きさ ----------
@@ -81,7 +93,11 @@ function setPhase(p) {
   ui.title.hidden = p !== 'title';
   ui.howto.hidden = p !== 'howto';
   ui.result.hidden = p !== 'result';
-  ui.hud.hidden = !(p === 'countdown' || p === 'play' || p === 'settle');
+  ui.hud.hidden = !(p === 'countdown' || p === 'play' || p === 'shift' || p === 'hand' || p === 'settle');
+  ui.handbar.hidden = !(p === 'shift' || p === 'hand');
+  if (p === 'countdown' || p === 'play') ui.phaseTag.textContent = '前半 出玉タイム';
+  else if (p === 'shift' || p === 'hand') ui.phaseTag.textContent = '後半 手盛りタイム';
+  ui.phaseTag.classList.toggle('hand', p === 'shift' || p === 'hand');
 }
 
 function resetBox() {
@@ -90,6 +106,7 @@ function resetBox() {
 }
 
 function toTitle() {
+  S.camMode = 'pour';
   setPhase('title');
   S.world = newWorld();
   resetBox();
@@ -105,8 +122,11 @@ function startGame() {
   snd.play('button', { vol: 0.6 });
   S.world = newWorld();
   resetBox();
-  S.timeLeft = GAME_TIME;
+  S.timeLeft = POUR_TIME;
+  S.camMode = 'pour';
   S.spilled = 0; S.score = 0; S.height = 0;
+  Object.assign(S.hand, { x: 0, z: 0, ready: 1, t: 0, open: 0, queued: false, placed: 0, drops: 0 });
+  setHandN(S.hand.n, true);
   S.pouring = false; S.pourHeld = 0; S.pourAcc = 0;
   S.settleFrames = 0; S.final = null; S.shown = {};
   S.everPoured = false;
@@ -114,6 +134,8 @@ function startGame() {
   snd.stopBgm(0.3);
   snd.bgmRate(1);
   snd.play('countdown', { vol: 0.9 });
+  ui.hint.textContent = HINT_POUR;
+  ui.hint.classList.remove('low');
   ui.hint.hidden = false;
   updateHud(true);
 }
@@ -126,8 +148,45 @@ function beginPlay() {
   if (ptr) { S.pouring = true; S.pourAcc = 1; }
 }
 
+// 前半 → 後半：玉を止め、カメラを箱に寄せ、手を出す
+function startShift() {
+  setPhase('shift');
+  S.pouring = false;
+  S.camMode = 'hand';
+  S.timeLeft = HAND_TIME;
+  snd.stopBgm(0.5);
+  snd.bgmRate(1);
+  snd.play('phase', { vol: 0.8 });
+  stay('<span class="s">手盛りタイム！</span><small>手で玉をつかんで、高く盛ろう</small>');
+  ui.hint.hidden = true;
+  const h = S.hand;
+  h.x = 0; h.z = 0; h.ready = 0; h.t = 0; h.open = 1; h.queued = false;
+  S.pull = { x0: S.tx, z0: S.tz };
+  updateHud(true);
+}
+
+// 箱をそっと手前へ引き出す（ゆっくり加速・ゆっくり止まる）
+function pullBox() {
+  const k0 = Math.min(1, S.t / (SHIFT_TIME - 0.3));
+  const k = k0 * k0 * (3 - 2 * k0);
+  const nx = S.pull.x0 * (1 - k), nz = S.pull.z0 + (PULL_Z - S.pull.z0) * k;
+  S.vx = (nx - S.tx) * 60; S.vz = (nz - S.tz) * 60;
+  S.tx = S.fx = nx; S.tz = S.fz = nz;
+  S.world.bxT = nx; S.world.bzT = nz;
+}
+
+function beginHand() {
+  setPhase('hand');
+  ui.msg.className = ''; ui.msg.innerHTML = '';
+  flash('スタート！');
+  snd.playBgm('bgm_hand', 0.4);
+  ui.hint.textContent = HINT_HAND;
+  ui.hint.classList.add('low');
+  ui.hint.hidden = false;
+}
+
 function endGame(reason) {
-  if (S.phase !== 'play') return;
+  if (S.phase !== 'play' && S.phase !== 'shift' && S.phase !== 'hand') return;
   setPhase('settle');
   S.pouring = false;
   S.endReason = reason;
@@ -264,6 +323,7 @@ function moveBox(dt) {
 function step(dt) {
   const w = S.world;
   const playing = S.phase === 'play';
+  const active = playing || S.phase === 'shift' || S.phase === 'hand';
   if (S.phase === 'countdown' || playing) {
     const kx = (S.keys.has('ArrowRight') || S.keys.has('d') ? 1 : 0) - (S.keys.has('ArrowLeft') || S.keys.has('a') ? 1 : 0);
     const kz = (S.keys.has('ArrowDown') || S.keys.has('s') ? 1 : 0) - (S.keys.has('ArrowUp') || S.keys.has('w') ? 1 : 0);
@@ -273,12 +333,14 @@ function step(dt) {
     else if (S.keyPour) { S.pouring = false; S.keyPour = false; }
   }
   if (S.phase === 'title') demoStep(dt);
-  moveBox(dt);
+  if (S.phase === 'shift') pullBox(); else moveBox(dt);
 
   if (playing) {
     pourStep(dt);
     if (S.pouring && !S.everPoured) { S.everPoured = true; ui.hint.hidden = true; }
   } else if (S.phase !== 'title') { S.pouring = false; pourStep(dt); }
+
+  if (S.phase === 'shift' || S.phase === 'hand') handStep(dt);
 
   w.step(dt);
 
@@ -297,7 +359,8 @@ function step(dt) {
     if (!tag[i]) {
       if (y[i] < BOX.h - 0.2 && (Math.abs(x[i] - w.bx) > lx || Math.abs(z[i] - w.bz) > lz)) {
         tag[i] = 1;
-        if (playing) onSpill(x[i]);
+        // 切り替え中（箱を引き出している間）にこぼれた分は数えない
+        if (active && S.phase !== 'shift') onSpill(x[i]);
       }
     } else {
       w.age[i] += dt;
@@ -328,8 +391,16 @@ function step(dt) {
     if (S.t >= 3) beginPlay();
   } else if (playing) {
     S.t += dt;
-    S.timeLeft = Math.max(0, GAME_TIME - S.t);
-    if (S.timeLeft <= 10 && !S.shown.hurry) { S.shown.hurry = true; snd.bgmRate(1.12); }
+    S.timeLeft = Math.max(0, POUR_TIME - S.t);
+    if (S.timeLeft <= 5 && !S.shown.soon) { S.shown.soon = true; flash('<small>まもなく手盛りタイム</small>'); }
+    if (S.timeLeft <= 0) startShift();
+  } else if (S.phase === 'shift') {
+    S.t += dt;
+    if (S.t >= SHIFT_TIME) beginHand();
+  } else if (S.phase === 'hand') {
+    S.t += dt;
+    S.timeLeft = Math.max(0, HAND_TIME - S.t);
+    if (S.timeLeft <= 10 && !S.shown.hurry) { S.shown.hurry = true; snd.bgmRate(1.1); }
     if (S.timeLeft <= 0) endGame('time');
   } else if (S.phase === 'settle') {
     S.t += dt;
@@ -349,6 +420,57 @@ function onSpill(sx) {
   if (S.spilled >= SPILL_LIMIT) endGame('spill');
 }
 
+// ---------- 後半：手 ----------
+function handStep(dt) {
+  const h = S.hand, w = S.world;
+  h.t += dt;
+  if (S.phase === 'hand') {
+    const kx = (S.keys.has('ArrowRight') || S.keys.has('d') ? 1 : 0) - (S.keys.has('ArrowLeft') || S.keys.has('a') ? 1 : 0);
+    const kz = (S.keys.has('ArrowDown') || S.keys.has('s') ? 1 : 0) - (S.keys.has('ArrowUp') || S.keys.has('w') ? 1 : 0);
+    const sp = S.keys.has('Shift') ? 1.5 : 4.5;
+    if (kx) h.x = clamp(h.x + kx * sp * dt, -HAND_RANGE_X, HAND_RANGE_X);
+    if (kz) h.z = clamp(h.z + kz * sp * dt, -HAND_RANGE_Z, HAND_RANGE_Z);
+  }
+  // つかみ直し
+  if (h.ready < 1) {
+    h.ready = Math.min(1, h.ready + dt / refillTime(h.n));
+    if (h.ready >= 1) {
+      snd.play('jara', { vol: 0.12 + h.n * 0.012, rate: 1.4 - h.n * 0.02, gap: 0.1 });
+      if (h.queued && S.phase === 'hand') { h.queued = false; dropHand(); }
+    }
+  }
+  h.open = Math.max(0, h.open - dt * 2.5);
+  // 今離したらどこに置かれるか（ふるえ込み）
+  const [ox, oz] = handWobble(h.t, h.n);
+  h.plan = planDrop(w, w.bx + h.x + ox, w.bz + h.z + oz, h.n, h.pts);
+  const a = 1 - Math.exp(-dt * 14);
+  h.y += (h.plan.top - h.y) * a;
+  if (Math.abs(h.plan.top - h.y) > 3) h.y = h.plan.top;
+}
+
+function dropHand() {
+  const h = S.hand;
+  if (S.phase !== 'hand') return;
+  if (h.ready < 1) { h.queued = true; return; }
+  if (!h.plan) return;
+  const c = dropBalls(S.world, h.plan);
+  h.placed += c; h.drops++;
+  h.ready = 0; h.open = 1; h.queued = false;
+  snd.play('chin', { vol: 0.25 + Math.min(0.5, c * 0.04), rate: 1.25 - Math.min(0.4, c * 0.025) });
+  if (h.drops === 2) ui.hint.hidden = true;
+}
+
+function setHandN(n, silent = false) {
+  const h = S.hand;
+  n = clamp(Math.round(n), 1, HAND_MAX);
+  if (n === h.n && !silent) return;
+  h.n = n;
+  ui.handN.textContent = n;
+  ui.handMinus.disabled = n <= 1;
+  ui.handPlus.disabled = n >= HAND_MAX;
+  if (!silent) snd.play('cursor', { vol: 0.4, rate: 0.8 + n * 0.03 });
+}
+
 // タイトル画面の見本（自動で盛る）
 function demoStep(dt) {
   S.demoT += dt;
@@ -366,7 +488,7 @@ function updateHud(force = false) {
   if (force || S.shown.sc !== sc) { ui.score.textContent = sc; S.shown.sc = sc; }
   if (force || S.shown.tl !== tl) {
     ui.time.textContent = tl; S.shown.tl = tl;
-    ui.time.classList.toggle('hurry', tl <= 10 && S.phase === 'play');
+    ui.time.classList.toggle('hurry', (tl <= 10 && S.phase === 'hand') || (tl <= 5 && S.phase === 'play'));
   }
   if (force || S.shown.sp !== sp) {
     ui.spill.textContent = sp; S.shown.sp = sp;
@@ -397,11 +519,20 @@ function drawMap() {
     g.fillStyle = h < 0 ? 'rgba(80,10,30,0.9)' : heightColor(h);
     g.fillRect(cx * cw + 0.5, cz * ch + 0.5, cw - 1, ch - 1);
   }
-  // 出口（箱から見た位置）
-  const sx = (SPOUT.x - w.bx + MAP_W / 2) * cw, sz = (SPOUT.z - w.bz + MAP_D / 2) * ch;
   g.strokeStyle = '#fff'; g.lineWidth = 2;
-  g.beginPath(); g.arc(sx, sz, 5, 0, 7); g.stroke();
-  g.beginPath(); g.moveTo(sx - 9, sz); g.lineTo(sx + 9, sz); g.moveTo(sx, sz - 9); g.lineTo(sx, sz + 9); g.stroke();
+  if (S.camMode === 'hand') {
+    // 手（つかんでいる玉の広がり）
+    const h = S.hand;
+    const sx = (h.x + MAP_W / 2) * cw, sz = (h.z + MAP_D / 2) * ch;
+    const r = (HAND_OFFSETS.slice(0, h.n).reduce((m, o) => Math.max(m, Math.hypot(o[0], o[1])), 0) + 0.5) * cw;
+    g.beginPath(); g.arc(sx, sz, r, 0, 7); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(sx, sz, 2.5, 0, 7); g.fill();
+  } else {
+    // 出口（箱から見た位置）
+    const sx = (SPOUT.x - w.bx + MAP_W / 2) * cw, sz = (SPOUT.z - w.bz + MAP_D / 2) * ch;
+    g.beginPath(); g.arc(sx, sz, 5, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(sx - 9, sz); g.lineTo(sx + 9, sz); g.moveTo(sx, sz - 9); g.lineTo(sx, sz + 9); g.stroke();
+  }
   g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1.5; g.strokeRect(0.75, 0.75, W - 1.5, H - 1.5);
 }
 function heightColor(h) {
@@ -442,20 +573,24 @@ function frame(now) {
   let steps = 0;
   while (acc >= STEP && steps < 3) { step(STEP); acc -= STEP; steps++; }
   if (steps === 3) acc = 0;
-  const inGame = S.phase === 'play' || S.phase === 'settle' || S.phase === 'countdown';
+  const inGame = S.phase === 'play' || S.phase === 'settle' || S.phase === 'countdown' || S.phase === 'shift' || S.phase === 'hand';
   if (inGame || S.phase === 'title') {
     const { c, top } = countBox();
     if (inGame) { S.score = c; updateHud(); }
     S.height = heightOf(top);
+    S.heapTop = top == null ? 0 : top + R;
     S.landY = landHeight();
   }
   if (inGame) {
     S.mapT -= dt;
     if (S.mapT <= 0) { S.mapT = 0.12; drawMap(); ui.mapH.textContent = `山 ${S.height.toFixed(1)}cm`; }
   }
+  const h = S.hand;
   view.update({
-    world: S.world, lever: S.lever, phase: S.phase === 'settle' ? 'play' : S.phase,
+    world: S.world, lever: S.lever, phase: S.phase === 'settle' || S.phase === 'shift' || S.phase === 'hand' ? 'play' : S.phase,
     shake: S.shake, landY: S.landY, showMarker: S.phase === 'play' || S.phase === 'countdown',
+    camMode: S.camMode, heapTop: S.heapTop,
+    hand: (S.phase === 'shift' || S.phase === 'hand') && h.plan ? { pts: h.pts, top: h.y, n: h.n, ready: h.ready, open: h.open, x: S.world.bx + h.x, z: S.world.bz + h.z } : null,
   }, dt);
   view.render();
   // 画質の自動調整（最初の 3 秒のゲーム中の平均で判断）
@@ -473,30 +608,50 @@ function frame(now) {
 // 押すと玉が出る。押したまま動かすと箱が動く（横 → 左右、縦 → 手前・奥）
 let ptr = null;
 const DRAG = () => 13 / (360 * U);   // 画面の幅いっぱいなぞると 13 玉ぶん動く
+const HAND_DRAG = () => 9 / (360 * U); // 後半の手は細かく動かせるように
 stage.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button, .screen')) return;
+  if (e.target.closest('button, .screen, #handbar')) return;
   snd.unlock();
-  if (S.phase !== 'play' && S.phase !== 'countdown') return;
+  if (S.phase !== 'play' && S.phase !== 'countdown' && S.phase !== 'hand') return;
+  if (ptr) return;   // 2 本目の指は無視
   e.preventDefault();
-  ptr = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, phase: S.phase };
   try { stage.setPointerCapture(e.pointerId); } catch (err) { /* 古いブラウザ */ }
   if (S.phase === 'play') { S.pouring = true; S.pourAcc = 1; }
 });
 stage.addEventListener('pointermove', (e) => {
   if (!ptr || e.pointerId !== ptr.id) return;
-  const k = DRAG();
-  S.fx = clamp(S.fx + (e.clientX - ptr.x) * k, -BOX_RANGE_X, BOX_RANGE_X);
-  S.fz = clamp(S.fz + (e.clientY - ptr.y) * k, -BOX_RANGE_Z, BOX_RANGE_Z);
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
   ptr.x = e.clientX; ptr.y = e.clientY;
+  if (S.phase === 'shift') return;
+  if (S.phase === 'hand') {
+    if (ptr.phase !== 'hand') return;
+    const k = HAND_DRAG(), h = S.hand;
+    h.x = clamp(h.x + dx * k, -HAND_RANGE_X, HAND_RANGE_X);
+    h.z = clamp(h.z + dy * k, -HAND_RANGE_Z, HAND_RANGE_Z);
+    return;
+  }
+  const k = DRAG();
+  S.fx = clamp(S.fx + dx * k, -BOX_RANGE_X, BOX_RANGE_X);
+  S.fz = clamp(S.fz + dy * k, -BOX_RANGE_Z, BOX_RANGE_Z);
 });
 const up = (e) => {
   if (!ptr || e.pointerId !== ptr.id) return;
+  const p = ptr;
   ptr = null;
   if (!S.keyPour) S.pouring = false;
+  // 後半：指を離したら置く（後半に入ってから押した指だけ）
+  if (e.type === 'pointerup' && p.phase === 'hand' && S.phase === 'hand') dropHand();
 };
 stage.addEventListener('pointerup', up);
 stage.addEventListener('pointercancel', up);
 stage.addEventListener('lostpointercapture', up);
+// ホイールでつかむ数
+window.addEventListener('wheel', (e) => {
+  if (S.phase !== 'hand' && S.phase !== 'shift') return;
+  e.preventDefault();
+  setHandN(S.hand.n + (e.deltaY < 0 ? 1 : -1));
+}, { passive: false });
 
 window.addEventListener('keydown', (e) => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -504,6 +659,12 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   S.keys.add(k);
   if ((k === 'Enter' || k === ' ') && (S.phase === 'title' || S.phase === 'result') && !e.target.closest?.('button')) startGame();
+  if (S.phase === 'hand' || S.phase === 'shift') {
+    if ((k === 'Enter' || k === ' ') && S.phase === 'hand') { e.preventDefault(); dropHand(); }
+    else if (k === 'q' || k === '-' || k === '[') setHandN(S.hand.n - 1);
+    else if (k === 'e' || k === '+' || k === '=' || k === ']') setHandN(S.hand.n + 1);
+    else if (/^[0-9]$/.test(k)) setHandN(k === '0' ? 10 : +k);
+  }
 });
 window.addEventListener('keyup', (e) => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -529,9 +690,22 @@ ui.mute.addEventListener('click', () => {
   snd.unlock();
   snd.setMuted(!snd.muted);
   ui.mute.classList.toggle('off', snd.muted);
-  if (!snd.muted && !snd.bgm) snd.playBgm(S.phase === 'play' ? 'bgm_game' : 'bgm_title');
+  if (!snd.muted && !snd.bgm) snd.playBgm(S.phase === 'play' ? 'bgm_game' : S.phase === 'hand' ? 'bgm_hand' : 'bgm_title');
 });
 ui.mute.classList.toggle('off', snd.muted);
+// つかむ数のボタン（押し続けると続けて変わる）
+for (const [btn, d] of [[ui.handMinus, -1], [ui.handPlus, 1]]) {
+  let timer = 0;
+  const stop = () => { clearTimeout(timer); clearInterval(timer); timer = 0; };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    snd.unlock();
+    setHandN(S.hand.n + d);
+    stop();
+    timer = setTimeout(() => { timer = setInterval(() => setHandN(S.hand.n + d), 90); }, 350);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop);
+}
 // タイトルでどこかを触ったら BGM を鳴らす
 ui.title.addEventListener('pointerdown', () => { snd.unlock(); if (S.phase === 'title') snd.playBgm('bgm_title'); });
 
@@ -556,7 +730,11 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 // 確認用（?debug）
-if (/[?&]debug\b/.test(location.search)) window.__pachi = { S, startGame, endGame, countBox, view, perf };
+if (/[?&]debug\b/.test(location.search)) window.__pachi = {
+  S, startGame, endGame, countBox, view, perf, startShift, dropHand, setHandN,
+  // 早送り（描画せずに sec 秒ぶん進める）
+  ff(sec) { for (let i = 0; i < sec * 60; i++) step(STEP); },
+};
 
 toTitle();
 requestAnimationFrame(frame);

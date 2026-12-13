@@ -1,0 +1,316 @@
+{
+ "name": "緊張 #3",
+ "bpm": 100,
+ "sig": [
+  4,
+  4
+ ],
+ "bars": 16,
+ "key": "E minor",
+ "style": "tension",
+ "seed": 3,
+ "loop": true,
+ "tail": 0,
+ "chords": [
+  [
+   0,
+   "Em"
+  ],
+  [
+   8,
+   "C/E"
+  ],
+  [
+   12,
+   "Em"
+  ],
+  [
+   24,
+   "C/E"
+  ],
+  [
+   28,
+   "Em"
+  ],
+  [
+   36,
+   "C"
+  ],
+  [
+   40,
+   "Am"
+  ],
+  [
+   44,
+   "B"
+  ],
+  [
+   48,
+   "Em"
+  ],
+  [
+   52,
+   "C"
+  ],
+  [
+   56,
+   "Am"
+  ],
+  [
+   60,
+   "B"
+  ]
+ ],
+ "sections": [
+  {
+   "at": 0,
+   "len": 32,
+   "name": "A",
+   "label": "A"
+  },
+  {
+   "at": 32,
+   "len": 32,
+   "name": "B",
+   "label": "サビ"
+  }
+ ],
+ "sends": {
+  "reverb": {
+   "size": 1.7,
+   "decay": 3.2,
+   "damp": 5500
+  },
+  "delay": {
+   "time": "1/8d",
+   "feedback": 0.45
+  }
+ },
+ "master": {
+  "loudness": -14
+ },
+ "tracks": [
+  {
+   "id": "pad",
+   "name": "パッド",
+   "inst": "darkpad",
+   "volume": -7.5,
+   "sends": {
+    "reverb": 0.35
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "register": 58,
+      "vel": 0.55,
+      "seed": 3001
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "register": 58,
+      "vel": 0.55,
+      "seed": 3002
+     }
+    }
+   ]
+  },
+  {
+   "id": "strings",
+   "name": "高弦",
+   "inst": "strings",
+   "volume": -4.5,
+   "sends": {
+    "reverb": 0.4
+   },
+   "clips": [
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "register": 74,
+      "maxNotes": 2,
+      "vel": 0.45,
+      "seed": 3012
+     }
+    }
+   ]
+  },
+  {
+   "id": "piano",
+   "name": "ピアノ",
+   "inst": "piano",
+   "volume": 6,
+   "pan": 0.15,
+   "sends": {
+    "reverb": 0.3,
+    "delay": 0.3
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "arp",
+      "pattern": "as-played",
+      "rate": "1/8",
+      "register": 64,
+      "gate": 0.5,
+      "vel": 0.5,
+      "maxNotes": 3,
+      "seed": 3021
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "arp",
+      "pattern": "as-played",
+      "rate": "1/8",
+      "register": 64,
+      "gate": 0.5,
+      "vel": 0.5,
+      "maxNotes": 3,
+      "seed": 3022
+     }
+    }
+   ]
+  },
+  {
+   "id": "mel",
+   "name": "旋律",
+   "inst": "softpiano",
+   "volume": 0,
+   "sends": {
+    "reverb": 0.4,
+    "delay": 0.2
+   },
+   "clips": [
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.13,
+      "lo": 57,
+      "hi": 74,
+      "seed": 6657
+     }
+    }
+   ]
+  },
+  {
+   "id": "bass",
+   "name": "ベース",
+   "inst": "synthbass",
+   "volume": 1.5,
+   "fx": [
+    {
+     "type": "filter",
+     "kind": "lp",
+     "freq": 900,
+     "q": 0.8
+    }
+   ],
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "pedal8",
+      "lo": 33,
+      "hi": 48,
+      "gate": 0.6,
+      "seed": 3041
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "root8",
+      "lo": 33,
+      "hi": 48,
+      "gate": 0.6,
+      "seed": 3042
+     }
+    }
+   ]
+  },
+  {
+   "id": "drums",
+   "name": "打楽器",
+   "type": "drums",
+   "kit": "cinematic",
+   "volume": 1.5,
+   "sends": {
+    "reverb": 0.2
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "cinematic",
+      "seed": 3051,
+      "intensity": 0.26
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "cinematic",
+      "seed": 3052,
+      "intensity": 0.47,
+      "crash": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "fx",
+   "name": "効果音",
+   "type": "sfx",
+   "volume": -6,
+   "sends": {
+    "reverb": 0.2
+   },
+   "clips": [
+    {
+     "at": 26.65,
+     "sfx": {
+      "preset": "riser",
+      "length": 1.5
+     },
+     "gain": -10
+    }
+   ]
+  }
+ ],
+ "compose": {
+  "style": "tension",
+  "seed": 3,
+  "key": "E minor",
+  "energy": 0.5,
+  "bpm": 100,
+  "loop": true
+ }
+}

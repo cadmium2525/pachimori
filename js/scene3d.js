@@ -1,12 +1,12 @@
 // 3D の描画（three.js）。パチンコ台・下皿・ドル箱・玉・ホール。
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, HemisphereLight, DirectionalLight, PointLight, AmbientLight,
-  PMREMGenerator, RoomEnvironment, Mesh, Group, BoxGeometry, PlaneGeometry, SphereGeometry, CylinderGeometry, RingGeometry,
+  PMREMGenerator, RoomEnvironment, Mesh, Group, BoxGeometry, PlaneGeometry, SphereGeometry, CylinderGeometry, RingGeometry, CapsuleGeometry,
   MeshStandardMaterial, MeshBasicMaterial, InstancedMesh, CanvasTexture, SRGBColorSpace, RepeatWrapping,
   ACESFilmicToneMapping, PCFShadowMap, DynamicDrawUsage, Vector3, Matrix4, AdditiveBlending, DoubleSide,
 } from 'three';
 import { R } from './physics3d.js';
-import { BOX, FLOOR_Y, SPOUT } from './config.js';
+import { BOX, FLOOR_Y, SPOUT, HAND_MAX } from './config.js';
 
 const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif';
 
@@ -57,6 +57,7 @@ export class Scene3D {
     this.buildBox();
     this.buildBalls(maxBalls);
     this.buildMarker();
+    this.buildHand();
     this.t = 0;
     this.faceT = 0;
   }
@@ -71,6 +72,8 @@ export class Scene3D {
     const v = (cam.fov / 2) * Math.PI / 180;
     const hh = Math.atan(Math.tan(v) * cam.aspect);
     this.camDist = Math.max(9.2 / Math.tan(hh), (cam.aspect < 0.75 ? 11.5 : 15) / Math.tan(v));
+    // 後半（手盛り）：箱に寄って、上から見下ろす
+    this.handDist = Math.max(7.6 / Math.tan(hh), 6.6 / Math.tan(v));
     this.portrait = cam.aspect < 0.75;
   }
 
@@ -370,8 +373,129 @@ export class Scene3D {
     this.scene.add(mk);
   }
 
+  // ---------- 後半の手（白い手袋）と、つかんでいる玉 ----------
+  buildHand() {
+    const g = this.hand = new Group();
+    const glove = new MeshStandardMaterial({ color: 0xfbf8f0, emissive: 0x1c1c1c, roughness: 0.65, metalness: 0, transparent: true, opacity: 0.86 });
+    const cuffMat = new MeshStandardMaterial({ color: 0xe6e1d6, emissive: 0x181818, roughness: 0.8, transparent: true, opacity: 0.86, side: DoubleSide });
+    this.gloveMats = [glove, cuffMat];
+    // 手のひらは玉の少し上・奥寄り。指を下へのばして玉をつまむ
+    const palm = new Mesh(new SphereGeometry(1, 20, 14), glove);
+    palm.scale.set(1.15, 0.38, 1.2);
+    palm.rotation.x = -0.35;
+    palm.position.set(0, 2.25, 0.35);
+    g.add(palm);
+    const cuff = new Mesh(new CylinderGeometry(0.78, 0.88, 1.2, 18), cuffMat);
+    cuff.rotation.x = Math.PI / 2 - 0.35;
+    cuff.position.set(0, 2.75, 1.85);
+    g.add(cuff);
+    this.fingers = [];
+    const fgeo = new CapsuleGeometry(0.22, 0.95, 4, 10);
+    for (let k = 0; k < 4; k++) {
+      const pivot = new Group();
+      pivot.position.set(-0.72 + k * 0.48, 2.0 - Math.abs(k - 1.5) * 0.05, -0.6);
+      const f = new Mesh(fgeo, glove);
+      f.rotation.x = Math.PI / 2;
+      f.position.z = -0.65;
+      pivot.add(f);
+      pivot.rotation.z = (k - 1.5) * -0.12;
+      pivot.userData.base = -1.05 + Math.abs(k - 1.5) * 0.08;
+      pivot.rotation.x = pivot.userData.base;
+      g.add(pivot);
+      this.fingers.push(pivot);
+    }
+    const tp = new Group();
+    tp.position.set(-1.0, 2.0, 0.2);
+    const th = new Mesh(new CapsuleGeometry(0.24, 0.75, 4, 10), glove);
+    th.rotation.x = Math.PI / 2;
+    th.position.z = -0.55;
+    tp.add(th);
+    tp.rotation.set(-0.9, 0.6, 0);
+    tp.userData.base = -0.9;
+    g.add(tp);
+    this.thumb = tp;
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    // 手は奥から差し出す（手首が奥、指先が手前）。玉が手のひらに隠れないように
+    this.handPivot = new Group();
+    g.rotation.y = Math.PI;
+    this.handPivot.add(g);
+    this.handPivot.visible = false;
+    this.scene.add(this.handPivot);
+    // つかんでいる玉（物理には入っていない見た目だけの玉）
+    // 手の中の玉は少し金色に光らせて、どれをつかんでいるか分かるように
+    const hbMat = this.balls.material.clone();
+    hbMat.color.set(0xfff0c0);
+    hbMat.emissive = new Color(0x5a4210);
+    const hb = this.handBalls = new InstancedMesh(this.balls.geometry, hbMat, HAND_MAX);
+    hb.instanceMatrix.setUsage(DynamicDrawUsage);
+    hb.castShadow = true;
+    hb.frustumCulled = false;
+    hb.count = 0;
+    this.scene.add(hb);
+    // 置いたときに玉が乗るところ（影の丸。下へ落ちる玉ほど赤い）
+    const dm = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: DoubleSide });
+    const dots = this.handDots = new InstancedMesh(new RingGeometry(0.22, 0.44, 24), dm, HAND_MAX);
+    dots.instanceMatrix.setUsage(DynamicDrawUsage);
+    dots.frustumCulled = false;
+    dots.renderOrder = 4;
+    const white = new Color(1, 1, 1);
+    for (let i = 0; i < HAND_MAX; i++) dots.setColorAt(i, white);
+    dots.count = 0;
+    this.scene.add(dots);
+    this._m = new Matrix4();
+    this._c = new Color();
+  }
+
+  updateHand(h, dt) {
+    const g = this.handPivot;
+    if (!h) { g.visible = false; this.handBalls.count = 0; this.handDots.count = 0; return; }
+    const n = h.n, pts = h.pts;
+    // つかんでいる玉：つかみ直しの間は少しずつ増える
+    const shown = h.ready >= 1 ? n : Math.floor(h.ready * n);
+    const m = this._m, hb = this.handBalls;
+    let k = 0;
+    for (let i = 0; i < shown && i < pts.length; i++) {
+      m.makeTranslation(pts[i][0], h.top, pts[i][1]);
+      hb.setMatrixAt(k++, m);
+    }
+    hb.count = k;
+    hb.instanceMatrix.needsUpdate = true;
+    // 落ちる先
+    const dots = this.handDots;
+    k = 0;
+    if (h.ready >= 1) {
+      for (let i = 0; i < pts.length; i++) {
+        const drop = h.top - pts[i][2];
+        m.makeRotationX(-Math.PI / 2);
+        m.setPosition(pts[i][0], pts[i][2] - R * 0.55, pts[i][1]);
+        dots.setMatrixAt(k, m);
+        // そっと置ける玉は黄色、高いところから落ちる玉ほど赤
+        const r = Math.min(1, Math.max(0, (drop - 0.2) / 1.2));
+        this._c.setRGB(1, 0.9 - r * 0.75, 0.25 - r * 0.2);
+        dots.setColorAt(k, this._c);
+        k++;
+      }
+    }
+    dots.count = k;
+    dots.instanceMatrix.needsUpdate = true;
+    if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
+    // 手袋：玉の真上。数が多いほど大きく開く
+    let rad = 0;
+    for (let i = 0; i < pts.length; i++) rad = Math.max(rad, Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]));
+    const sc = 1.05 + rad * 0.2;
+    g.visible = true;
+    g.scale.setScalar(sc);
+    const lift = h.open * 1.0 + (1 - Math.min(1, h.ready * 1.5)) * 0.5;
+    // 指先が玉のかたまりの奥の端にかかるように（手前の玉が見えるように）
+    g.position.set(pts[0][0], h.top + 0.1 + lift, pts[0][1] - rad * 0.8 - 0.75 * sc);
+    // 離した直後は指を開く
+    const open = h.open;
+    for (const f of this.fingers) f.rotation.x = f.userData.base * (1 - 0.55 * open);
+    this.thumb.rotation.x = this.thumb.userData.base * (1 - 0.5 * open);
+  }
+
   /**
-   * st: { world, phase, lever(0〜1), landY（落ちる先の高さ）, shake }
+   * st: { world, phase, lever(0〜1), landY（落ちる先の高さ）, shake, camMode, heapTop, hand }
    */
   update(st, dt) {
     this.t += dt;
@@ -409,13 +533,21 @@ export class Scene3D {
     // 盤面は 1 秒に 15 回描き直す
     this.faceT -= dt;
     if (this.faceT <= 0) { this.faceT = 1 / 15; this.drawFace(st.phase); }
-    // カメラ：箱を少し追いかける（斜め上から見下ろす）
+    this.updateHand(st.hand, dt);
+    // カメラ：箱を少し追いかける（斜め上から見下ろす）。後半は箱に寄る
     const cam = this.camera;
-    const k = this.portrait ? 0.7 : 0.3;
-    const tx = w.bx * k, tz = w.bz * 0.2;
-    const look = new Vector3(tx, this.portrait ? 6.6 : 7.4, tz - 1);
-    const pitch = 0.6;  // 見下ろす角度（ラジアン）
-    const d = this.camDist || 30;
+    let look, pitch, d;
+    if (st.camMode === 'hand') {
+      const top = Math.max(BOX.h, Math.min(BOX.h + 7, st.heapTop || 0));
+      look = new Vector3(w.bx, (BOX.h + top) / 2 + (this.portrait ? 0.4 : 0.8), w.bz + 0.4);
+      pitch = 0.95;
+      d = this.handDist || 20;
+    } else {
+      const k = this.portrait ? 0.7 : 0.3;
+      look = new Vector3(w.bx * k, this.portrait ? 6.6 : 7.4, w.bz * 0.2 - 1);
+      pitch = 0.6;  // 見下ろす角度（ラジアン）
+      d = this.camDist || 30;
+    }
     const pos = new Vector3(look.x, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d);
     if (!this.camInit) { cam.position.copy(pos); this.camLook.copy(look); this.camInit = true; }
     const a = 1 - Math.exp(-dt * 6);

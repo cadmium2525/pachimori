@@ -3,6 +3,7 @@
 const FILES = {
   bgm_title: 'assets/audio/bgm_title.mp3',
   bgm_game: 'assets/audio/bgm_game.mp3',
+  bgm_hand: 'assets/audio/bgm_hand.mp3',
   chin: 'assets/audio/se_chin.mp3',
   jara: 'assets/audio/se_jara.mp3',
   shake: 'assets/audio/se_shake.mp3',
@@ -14,10 +15,11 @@ const FILES = {
   record: 'assets/audio/se_record.mp3',
   button: 'assets/audio/se_button.mp3',
   cursor: 'assets/audio/se_cursor.mp3',
+  phase: 'assets/audio/se_phase.mp3',
 };
 
 // BGM のループの長さ（秒）。audio-src/build.mjs が書き出した値（ファイルの終わりには頭の 0.5 秒が足してある）
-const LOOP = { bgm_title: 34.286, bgm_game: 28.235 };
+const LOOP = { bgm_title: 34.286, bgm_game: 28.235, bgm_hand: 38.4 };
 
 export class Sound {
   constructor() {
