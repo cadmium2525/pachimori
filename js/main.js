@@ -4,7 +4,7 @@ import { Scene3D } from './scene3d.js';
 import { Sound } from './audio.js';
 import {
   BOX, BOX_HALF_W, BOX_HALF_D, FLOOR_Y, SPOUT, BOX_RANGE_X, BOX_RANGE_Z,
-  POUR_TIME, HAND_TIME, HAND_MAX, HAND_START, SPILL_LIMIT, CM_PER_UNIT, rankOf,
+  HAND_MAX, HAND_START, SPILL_LIMIT, CM_PER_UNIT, rankOf,
 } from './config.js';
 import { HAND_RANGE_X, HAND_RANGE_Z, HAND_OFFSETS, planDrop, dropBalls, handWobble, refillTime } from './hand.js';
 
@@ -16,9 +16,10 @@ const snd = new Sound();
 const STEP = 1 / 60;
 
 const ui = {
-  hud: $('hud'), score: $('hudScore'), time: $('hudTime'), spill: $('hudSpill'), spillMax: $('hudSpillMax'), spillBar: $('spillBar'),
+  hud: $('hud'), score: $('hudScore'), heapH: $('hudHeight'), spill: $('hudSpill'), spillMax: $('hudSpillMax'), spillBar: $('spillBar'),
   spillBox: document.querySelector('.hud-spill'),
-  map: $('map'), mapH: $('mapH'),
+  map: $('map'),
+  toHand: $('toHandBtn'), finishBtn: $('finishBtn'),
   msg: $('msg'), hint: $('hint'),
   title: $('title'), howto: $('howto'), result: $('result'),
   best: $('bestScore'), bestRank: $('bestRank'),
@@ -30,10 +31,8 @@ const ui = {
 };
 ui.spillMax.textContent = `/${SPILL_LIMIT}`;
 document.querySelectorAll('[data-spill-limit]').forEach((e) => { e.textContent = SPILL_LIMIT; });
-document.querySelectorAll('[data-pour-time]').forEach((e) => { e.textContent = POUR_TIME; });
-document.querySelectorAll('[data-hand-time]').forEach((e) => { e.textContent = HAND_TIME; });
 document.querySelectorAll('[data-hand-max]').forEach((e) => { e.textContent = HAND_MAX; });
-const HINT_POUR = '押すと玉が出る ／ 押したままスライドでドル箱が動く';
+const HINT_POUR = '押すと玉が出る ／ 押したままスライドでドル箱が動く<br>いっぱいになったら「手盛りへ ▶」';
 const HINT_HAND = 'スライドで手を動かす ／ 指を離すと玉を置く';
 const SHIFT_TIME = 2.4;   // 前半から後半へ切り替わる間（秒）
 const PULL_Z = 6;         // 後半は箱を台の下から手前へ引き出す（下皿の陰にならないように）
@@ -42,7 +41,6 @@ const S = {
   phase: 'title',
   world: null,
   t: 0,
-  timeLeft: POUR_TIME,
   camMode: 'pour',
   pouring: false, pourHeld: 0, pourAcc: 0, jaraT: 0,
   fx: 0, fz: 0,          // 指で決めた箱の位置
@@ -95,6 +93,10 @@ function setPhase(p) {
   ui.result.hidden = p !== 'result';
   ui.hud.hidden = !(p === 'countdown' || p === 'play' || p === 'shift' || p === 'hand' || p === 'settle');
   ui.handbar.hidden = !(p === 'shift' || p === 'hand');
+  ui.toHand.hidden = p !== 'play';
+  ui.finishBtn.hidden = p !== 'hand';
+  ui.finishBtn.classList.remove('confirm');
+  ui.finishBtn.textContent = '精算する';
   if (p === 'countdown' || p === 'play') ui.phaseTag.textContent = '前半 出玉タイム';
   else if (p === 'shift' || p === 'hand') ui.phaseTag.textContent = '後半 手盛りタイム';
   ui.phaseTag.classList.toggle('hand', p === 'shift' || p === 'hand');
@@ -122,7 +124,6 @@ function startGame() {
   snd.play('button', { vol: 0.6 });
   S.world = newWorld();
   resetBox();
-  S.timeLeft = POUR_TIME;
   S.camMode = 'pour';
   S.spilled = 0; S.score = 0; S.height = 0;
   Object.assign(S.hand, { x: 0, z: 0, ready: 1, t: 0, open: 0, queued: false, placed: 0, drops: 0 });
@@ -134,7 +135,7 @@ function startGame() {
   snd.stopBgm(0.3);
   snd.bgmRate(1);
   snd.play('countdown', { vol: 0.9 });
-  ui.hint.textContent = HINT_POUR;
+  ui.hint.innerHTML = HINT_POUR;
   ui.hint.classList.remove('low');
   ui.hint.hidden = false;
   updateHud(true);
@@ -150,10 +151,11 @@ function beginPlay() {
 
 // 前半 → 後半：玉を止め、カメラを箱に寄せ、手を出す
 function startShift() {
+  if (S.phase !== 'play') return;
+  snd.play('button', { vol: 0.6 });
   setPhase('shift');
   S.pouring = false;
   S.camMode = 'hand';
-  S.timeLeft = HAND_TIME;
   snd.stopBgm(0.5);
   snd.bgmRate(1);
   snd.play('phase', { vol: 0.8 });
@@ -192,7 +194,7 @@ function endGame(reason) {
   S.endReason = reason;
   snd.stopBgm(0.6);
   if (reason === 'spill') { snd.play('zannen', { vol: 0.8 }); stay('こぼしすぎ！<small>集計中…</small>'); }
-  else { snd.play('timeup', { vol: 0.8 }); stay('タイムアップ！<small>集計中…</small>'); }
+  else { snd.play('timeup', { vol: 0.8 }); stay('精算！<small>集計中…</small>'); }
   ui.hint.hidden = true;
 }
 
@@ -208,7 +210,7 @@ function finish() {
   else if (height > (best.height || 0)) saveBest({ ...best, height });
   ui.msg.className = ''; ui.msg.innerHTML = '';
   setPhase('result');
-  ui.resHead.textContent = S.endReason === 'spill' ? 'こぼしすぎで終了…' : 'タイムアップ！ 結果は…';
+  ui.resHead.textContent = S.endReason === 'spill' ? 'こぼしすぎで終了…' : '精算！ 結果は…';
   ui.resScore.textContent = '0';
   ui.resRank.textContent = '';
   ui.resComment.textContent = '';
@@ -329,7 +331,7 @@ function step(dt) {
     const kz = (S.keys.has('ArrowDown') || S.keys.has('s') ? 1 : 0) - (S.keys.has('ArrowUp') || S.keys.has('w') ? 1 : 0);
     if (kx) S.fx = clamp(S.fx + kx * 7 * dt, -BOX_RANGE_X, BOX_RANGE_X);
     if (kz) S.fz = clamp(S.fz + kz * 7 * dt, -BOX_RANGE_Z, BOX_RANGE_Z);
-    if (S.keys.has(' ') || S.keys.has('Enter')) { if (playing && !S.pouring) { S.pouring = true; S.pourAcc = 1; S.keyPour = true; } }
+    if (S.keys.has(' ')) { if (playing && !S.pouring) { S.pouring = true; S.pourAcc = 1; S.keyPour = true; } }
     else if (S.keyPour) { S.pouring = false; S.keyPour = false; }
   }
   if (S.phase === 'title') demoStep(dt);
@@ -391,17 +393,14 @@ function step(dt) {
     if (S.t >= 3) beginPlay();
   } else if (playing) {
     S.t += dt;
-    S.timeLeft = Math.max(0, POUR_TIME - S.t);
-    if (S.timeLeft <= 5 && !S.shown.soon) { S.shown.soon = true; flash('<small>まもなく手盛りタイム</small>'); }
-    if (S.timeLeft <= 0) startShift();
+    // 箱の縁まで埋まったら「手盛りへ」ボタンを光らせる
+    const full = S.score >= 440;
+    if (full !== S.shown.full) { S.shown.full = full; ui.toHand.classList.toggle('ready', full); }
   } else if (S.phase === 'shift') {
     S.t += dt;
     if (S.t >= SHIFT_TIME) beginHand();
   } else if (S.phase === 'hand') {
     S.t += dt;
-    S.timeLeft = Math.max(0, HAND_TIME - S.t);
-    if (S.timeLeft <= 10 && !S.shown.hurry) { S.shown.hurry = true; snd.bgmRate(1.1); }
-    if (S.timeLeft <= 0) endGame('time');
   } else if (S.phase === 'settle') {
     S.t += dt;
     let maxV = 0;
@@ -484,12 +483,9 @@ function demoStep(dt) {
 
 // ---------- 表示 ----------
 function updateHud(force = false) {
-  const sc = S.score, tl = Math.ceil(S.timeLeft), sp = S.spilled;
+  const sc = S.score, hh = S.height.toFixed(1), sp = S.spilled;
   if (force || S.shown.sc !== sc) { ui.score.textContent = sc; S.shown.sc = sc; }
-  if (force || S.shown.tl !== tl) {
-    ui.time.textContent = tl; S.shown.tl = tl;
-    ui.time.classList.toggle('hurry', (tl <= 10 && S.phase === 'hand') || (tl <= 5 && S.phase === 'play'));
-  }
+  if (force || S.shown.hh !== hh) { ui.heapH.textContent = hh; S.shown.hh = hh; }
   if (force || S.shown.sp !== sp) {
     ui.spill.textContent = sp; S.shown.sp = sp;
     ui.spillBar.style.width = `${Math.min(100, (sp / SPILL_LIMIT) * 100)}%`;
@@ -583,7 +579,7 @@ function frame(now) {
   }
   if (inGame) {
     S.mapT -= dt;
-    if (S.mapT <= 0) { S.mapT = 0.12; drawMap(); ui.mapH.textContent = `山 ${S.height.toFixed(1)}cm`; }
+    if (S.mapT <= 0) { S.mapT = 0.12; drawMap(); }
   }
   const h = S.hand;
   view.update({
@@ -659,6 +655,8 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   S.keys.add(k);
   if ((k === 'Enter' || k === ' ') && (S.phase === 'title' || S.phase === 'result') && !e.target.closest?.('button')) startGame();
+  if (k === 'Enter' && S.phase === 'play') { e.preventDefault(); startShift(); }
+  if (k === 'Escape' && S.phase === 'hand') pressFinish();
   if (S.phase === 'hand' || S.phase === 'shift') {
     if ((k === 'Enter' || k === ' ') && S.phase === 'hand') { e.preventDefault(); dropHand(); }
     else if (k === 'q' || k === '-' || k === '[') setHandN(S.hand.n - 1);
@@ -686,6 +684,19 @@ $('howtoBtn').addEventListener('click', () => {
 $('howtoClose').addEventListener('click', () => { snd.play('button', { vol: 0.5 }); setPhase('title'); });
 $('toTitleBtn').addEventListener('click', () => { snd.play('button', { vol: 0.5 }); toTitle(); });
 $('shareBtn').addEventListener('click', share);
+ui.toHand.addEventListener('click', () => { snd.unlock(); startShift(); });
+// 精算は 2 回押しで（うっかり押しても終わらないように）
+let finishArm = 0;
+function pressFinish() {
+  if (S.phase !== 'hand') return;
+  if (ui.finishBtn.classList.contains('confirm')) { clearTimeout(finishArm); endGame('finish'); return; }
+  snd.play('cursor', { vol: 0.5 });
+  ui.finishBtn.classList.add('confirm');
+  ui.finishBtn.textContent = 'もう一度押すと精算';
+  clearTimeout(finishArm);
+  finishArm = setTimeout(() => { ui.finishBtn.classList.remove('confirm'); ui.finishBtn.textContent = '精算する'; }, 3000);
+}
+ui.finishBtn.addEventListener('click', pressFinish);
 ui.mute.addEventListener('click', () => {
   snd.unlock();
   snd.setMuted(!snd.muted);

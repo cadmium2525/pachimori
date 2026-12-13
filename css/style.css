@@ -56,7 +56,7 @@ html, body {
 .hud-box b { font-size: calc(var(--u) * 24); font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; text-shadow: 0 0 calc(var(--u) * 6) rgba(255, 180, 0, 0.6); }
 .hud-box small { font-size: calc(var(--u) * 11); color: #ffb0bd; }
 .hud-score { flex: 1.25; }
-.hud-time b.hurry { color: #ff5470; animation: blink 0.5s steps(2) infinite; }
+.hud-height b { color: #9fe8ff; text-shadow: 0 0 calc(var(--u) * 6) rgba(80, 200, 255, 0.6); }
 .hud-spill b { color: #ff8da1; }
 .meter {
   position: absolute; left: calc(var(--u) * 8); right: calc(var(--u) * 8); bottom: calc(var(--u) * 5);
@@ -71,7 +71,7 @@ html, body {
   background: rgba(0, 0, 0, 0.5); border-radius: calc(var(--u) * 8); padding: calc(var(--u) * 5);
 }
 #map { width: calc(var(--u) * 84); height: calc(var(--u) * 56); display: block; image-rendering: pixelated; }
-#mapH { font-size: calc(var(--u) * 11); font-weight: 800; color: #ffe680; }
+.mapbox span { font-size: calc(var(--u) * 9.5); font-weight: 800; color: #ffe680; }
 
 #phaseTag {
   position: absolute; left: calc(var(--u) * 8); top: calc(var(--u) * 52);
@@ -80,6 +80,25 @@ html, body {
   padding: calc(var(--u) * 3) calc(var(--u) * 10); border-radius: 99px;
 }
 #phaseTag.hand { background: rgba(40, 120, 220, 0.9); }
+
+/* ---- 手盛りへ・精算 ---- */
+.btn-go {
+  position: absolute; left: 50%; bottom: calc(var(--u) * 18); transform: translateX(-50%);
+  min-width: calc(var(--u) * 190); font-size: calc(var(--u) * 20);
+  background: linear-gradient(180deg, #6ec8ff 0%, #1f7fe0 60%, #1257a8 100%);
+  border: calc(var(--u) * 2) solid #cfeaff;
+  box-shadow: 0 calc(var(--u) * 5) 0 #0b3466, 0 0 calc(var(--u) * 18) rgba(60, 160, 255, 0.5);
+}
+.btn-go:active { transform: translateX(-50%) scale(0.96); }
+.btn-go.ready { animation: glow 1s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 calc(var(--u) * 5) 0 #0b3466, 0 0 calc(var(--u) * 34) rgba(120, 200, 255, 1); } }
+.btn-finish {
+  position: absolute; left: calc(var(--u) * 8); top: calc(var(--u) * 80);
+  min-width: 0; font-size: calc(var(--u) * 13); padding: calc(var(--u) * 8) calc(var(--u) * 14);
+  background: linear-gradient(180deg, #ffe680 0%, #f0b400 100%); color: #5a2a00;
+  border: calc(var(--u) * 1.5) solid #fff3c0; box-shadow: 0 calc(var(--u) * 3) 0 #8a5a00;
+}
+.btn-finish.confirm { background: linear-gradient(180deg, #ff8da1 0%, #e0123a 100%); color: #fff; animation: blink 0.5s steps(2) infinite; }
 
 /* ---- 後半：つかむ数 ---- */
 #handbar {
