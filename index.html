@@ -129,7 +129,13 @@
     <button class="btn btn-sub" id="photoClose">閉じる</button>
   </section>
 
-  <button id="muteBtn" class="icon-btn" aria-label="音のオン・オフ">♪</button>
+  <button id="muteBtn" class="icon-btn" aria-label="音のオン・オフ">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path class="spk" d="M3.5 9.2h3.8L12.5 5v14l-5.2-4.2H3.5z" />
+      <g class="on"><path d="M15.6 9a4.2 4.2 0 0 1 0 6" /><path d="M18.2 6.4a8 8 0 0 1 0 11.2" /></g>
+      <g class="x"><path d="M16 9.5l5 5M21 9.5l-5 5" /></g>
+    </svg>
+  </button>
 </div>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <div id="flash" aria-hidden="true"></div>

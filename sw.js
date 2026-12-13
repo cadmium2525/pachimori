@@ -1,5 +1,5 @@
 // オフライン用：ネットにつながるときは最新を、つながらないときは保存しておいたものを返す
-const CACHE = 'pachimori-v6';
+const CACHE = 'pachimori-v7';
 const CORE = [
   './', 'index.html', 'css/style.css',
   'js/main.js', 'js/physics3d.js', 'js/scene3d.js', 'js/hand.js', 'js/tally.js', 'js/seg7.js', 'js/audio.js', 'js/config.js', 'lib/three.min.js',
