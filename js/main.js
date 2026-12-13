@@ -1,0 +1,562 @@
+// パチ盛り！ 本体：画面の切り替え・操作・ゲームの進行（3D 版）
+import { World, R } from './physics3d.js';
+import { Scene3D } from './scene3d.js';
+import { Sound } from './audio.js';
+import {
+  BOX, BOX_HALF_W, BOX_HALF_D, FLOOR_Y, SPOUT, BOX_RANGE_X, BOX_RANGE_Z,
+  GAME_TIME, SPILL_LIMIT, CM_PER_UNIT, rankOf,
+} from './config.js';
+
+const $ = (id) => document.getElementById(id);
+const stage = document.body;
+const MAX_BALLS = 1400;
+const view = new Scene3D($('cv'), MAX_BALLS);
+const snd = new Sound();
+const STEP = 1 / 60;
+
+const ui = {
+  hud: $('hud'), score: $('hudScore'), time: $('hudTime'), spill: $('hudSpill'), spillMax: $('hudSpillMax'), spillBar: $('spillBar'),
+  spillBox: document.querySelector('.hud-spill'),
+  map: $('map'), mapH: $('mapH'),
+  msg: $('msg'), hint: $('hint'),
+  title: $('title'), howto: $('howto'), result: $('result'),
+  best: $('bestScore'), bestRank: $('bestRank'),
+  resHead: $('resHead'), resScore: $('resScore'), resRank: $('resRank'), resComment: $('resComment'), resNew: $('resNew'),
+  resHeight: $('resHeight'), resSpill: $('resSpill'), resBest: $('resBest'),
+  mute: $('muteBtn'),
+};
+ui.spillMax.textContent = `/${SPILL_LIMIT}`;
+document.querySelectorAll('[data-spill-limit]').forEach((e) => { e.textContent = SPILL_LIMIT; });
+document.querySelectorAll('[data-game-time]').forEach((e) => { e.textContent = GAME_TIME; });
+
+const S = {
+  phase: 'title',
+  world: null,
+  t: 0,
+  timeLeft: GAME_TIME,
+  pouring: false, pourHeld: 0, pourAcc: 0, jaraT: 0,
+  fx: 0, fz: 0,          // 指で決めた箱の位置
+  tx: 0, tz: 0, vx: 0, vz: 0, // 実際に動かす箱の位置と速さ
+  lastBv: [0, 0],
+  spilled: 0, score: 0, height: 0, landY: 0,
+  lever: 0, shake: 0,
+  settleFrames: 0, final: null,
+  keys: new Set(),
+  shown: {},
+  demoT: 0,
+  mapT: 0,
+};
+
+// ---------- 画面の大きさ ----------
+let U = 1;
+function resize() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  // UI は 360×640 の枠を基準に拡大縮小（3D は画面いっぱい）
+  U = Math.min(vw / 360, vh / 640);
+  document.documentElement.style.setProperty('--u', `${U}px`);
+  view.resize(vw, vh);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- 記録 ----------
+const BEST_KEY = 'pachimori3d.best';
+function loadBest() {
+  try { return JSON.parse(localStorage.getItem(BEST_KEY)) || { score: 0, height: 0 }; } catch (e) { return { score: 0, height: 0 }; }
+}
+function saveBest(b) { try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); } catch (e) { /* 保存できない環境 */ } }
+function showBest() {
+  const b = loadBest();
+  ui.best.textContent = b.score ? b.score : '-';
+  ui.bestRank.textContent = b.score ? `【${rankOf(b.score)[1]}】` : '';
+}
+
+// ---------- 世界 ----------
+function newWorld() {
+  return new World({ box: BOX, floorY: FLOOR_Y, max: MAX_BALLS });
+}
+
+function setPhase(p) {
+  S.phase = p; S.t = 0;
+  ui.title.hidden = p !== 'title';
+  ui.howto.hidden = p !== 'howto';
+  ui.result.hidden = p !== 'result';
+  ui.hud.hidden = !(p === 'countdown' || p === 'play' || p === 'settle');
+}
+
+function resetBox() {
+  S.fx = S.fz = S.tx = S.tz = S.vx = S.vz = 0;
+  S.world.bx = S.world.bz = S.world.bxT = S.world.bzT = 0;
+}
+
+function toTitle() {
+  setPhase('title');
+  S.world = newWorld();
+  resetBox();
+  S.demoT = 0;
+  showBest();
+  ui.msg.className = ''; ui.msg.innerHTML = '';
+  ui.hint.hidden = true;
+  if (snd.ctx) { snd.bgmRate(1); snd.playBgm('bgm_title'); }
+}
+
+function startGame() {
+  snd.unlock();
+  snd.play('button', { vol: 0.6 });
+  S.world = newWorld();
+  resetBox();
+  S.timeLeft = GAME_TIME;
+  S.spilled = 0; S.score = 0; S.height = 0;
+  S.pouring = false; S.pourHeld = 0; S.pourAcc = 0;
+  S.settleFrames = 0; S.final = null; S.shown = {};
+  S.everPoured = false;
+  setPhase('countdown');
+  snd.stopBgm(0.3);
+  snd.bgmRate(1);
+  snd.play('countdown', { vol: 0.9 });
+  ui.hint.hidden = false;
+  updateHud(true);
+}
+
+function beginPlay() {
+  setPhase('play');
+  snd.playBgm('bgm_game', 0.1);
+  flash('スタート！');
+  // カウントダウン中から押していたら、そのまま出す
+  if (ptr) { S.pouring = true; S.pourAcc = 1; }
+}
+
+function endGame(reason) {
+  if (S.phase !== 'play') return;
+  setPhase('settle');
+  S.pouring = false;
+  S.endReason = reason;
+  snd.stopBgm(0.6);
+  if (reason === 'spill') { snd.play('zannen', { vol: 0.8 }); stay('こぼしすぎ！<small>集計中…</small>'); }
+  else { snd.play('timeup', { vol: 0.8 }); stay('タイムアップ！<small>集計中…</small>'); }
+  ui.hint.hidden = true;
+}
+
+function heightOf(top) { return top == null ? 0 : Math.max(0, (top + R - BOX.h) * CM_PER_UNIT); }
+
+function finish() {
+  const { c, top } = countBox(true);
+  const height = heightOf(top);
+  S.final = { score: c, height, spilled: S.spilled };
+  const best = loadBest();
+  const isNew = c > best.score;
+  if (isNew) saveBest({ score: c, height: Math.max(height, best.height || 0) });
+  else if (height > (best.height || 0)) saveBest({ ...best, height });
+  ui.msg.className = ''; ui.msg.innerHTML = '';
+  setPhase('result');
+  ui.resHead.textContent = S.endReason === 'spill' ? 'こぼしすぎで終了…' : 'タイムアップ！ 結果は…';
+  ui.resScore.textContent = '0';
+  ui.resRank.textContent = '';
+  ui.resComment.textContent = '';
+  ui.resNew.hidden = true;
+  ui.resHeight.textContent = `${height.toFixed(1)}cm`;
+  ui.resSpill.textContent = `${S.spilled}玉`;
+  ui.resBest.textContent = `${Math.max(c, best.score)}玉`;
+  // 数え上げの演出
+  const dur = Math.min(2.4, 0.6 + c / 400);
+  const t0 = performance.now();
+  let lastShown = -1;
+  const tick = () => {
+    if (S.phase !== 'result') return;
+    const k = Math.min(1, (performance.now() - t0) / 1000 / dur);
+    const v = Math.round(c * (1 - Math.pow(1 - k, 2)));
+    if (v !== lastShown) {
+      ui.resScore.textContent = v;
+      if (Math.floor(v / 15) !== Math.floor(lastShown / 15)) snd.play('coin', { vol: 0.35, rate: 1 + k * 0.5, gap: 0.05 });
+      lastShown = v;
+    }
+    if (k < 1) requestAnimationFrame(tick);
+    else {
+      const r = rankOf(c);
+      ui.resRank.textContent = `【${r[1]}】`;
+      ui.resComment.textContent = r[2];
+      snd.play('fanfare', { vol: 0.8 });
+      if (isNew && c > 0) { ui.resNew.hidden = false; snd.play('record', { vol: 0.7, when: 1.2 }); }
+      setTimeout(() => { if (S.phase === 'result') snd.playBgm('bgm_title', 1.5); }, 2200);
+    }
+  };
+  requestAnimationFrame(tick);
+}
+
+// ---------- 数える ----------
+// 箱に乗っている玉（こぼれていない・箱の外のりの中・止まりかけ）
+function countBox(all = false) {
+  const w = S.world;
+  const { n, x, y, z, tag } = w;
+  const lx = BOX_HALF_W + R, lz = BOX_HALF_D + R;
+  let c = 0, top = null;
+  for (let i = 0; i < n; i++) {
+    if (tag[i]) continue;
+    if (Math.abs(x[i] - w.bx) > lx || Math.abs(z[i] - w.bz) > lz) continue;
+    if (y[i] < 0 || y[i] > SPOUT.y - 1) continue;
+    if (!all && !w.sleep[i] && w.speed(i) > 14) continue;
+    c++;
+    if (top == null || y[i] > top) top = y[i];
+  }
+  return { c, top };
+}
+
+// 玉が落ちる先（出口の真下）の高さ
+function landHeight() {
+  const w = S.world;
+  const { n, x, y, z, tag } = w;
+  let top = 0;
+  for (let i = 0; i < n; i++) {
+    if (tag[i] || y[i] > SPOUT.y - 1.2) continue;
+    const dx = x[i] - SPOUT.x, dz = z[i] - SPOUT.z;
+    if (dx * dx + dz * dz > 0.36) continue;
+    if (!w.sleep[i] && w.speed(i) > 10) continue;
+    if (y[i] + R > top) top = y[i] + R;
+  }
+  return top;
+}
+
+// ---------- 1 ステップ（1/60 秒） ----------
+function spawnFree() {
+  const w = S.world, { n, x, y, z } = w;
+  for (let i = n - 1; i >= 0; i--) {
+    const dy = y[i] - SPOUT.y;
+    if (dy < 1.05 && dy > -1.05 && Math.abs(x[i] - SPOUT.x) < 1.05 && Math.abs(z[i] - SPOUT.z) < 1.05) return false;
+  }
+  return true;
+}
+
+function pourStep(dt, rateMax = 24) {
+  const w = S.world;
+  if (S.pouring) {
+    S.pourHeld += dt;
+    const rate = 8 + Math.min(1, S.pourHeld / 1.2) * (rateMax - 8);
+    S.pourAcc += rate * dt;
+    let guard = 3;
+    while (S.pourAcc >= 1 && guard-- > 0) {
+      if (!spawnFree()) break;
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 0.18;
+      w.add(SPOUT.x + Math.cos(a) * r, SPOUT.y, SPOUT.z + Math.sin(a) * r, (Math.random() - 0.5) * 0.6, -25, (Math.random() - 0.5) * 0.6);
+      S.pourAcc -= 1;
+    }
+    S.lever = Math.min(1, S.lever + dt * 10);
+  } else {
+    S.pourHeld = 0;
+    S.pourAcc = 0;
+    S.lever = Math.max(0, S.lever - dt * 6);
+  }
+}
+
+// 箱は指の位置へ、速さと加速度に上限をつけてなめらかに動かす（重い箱を押す感じ）
+const VMAX = 16, AMAX = 70, KP = 9;
+function moveBox(dt) {
+  for (const ax of ['x', 'z']) {
+    const f = ax === 'x' ? S.fx : S.fz;
+    const p = ax === 'x' ? S.tx : S.tz;
+    let v = ax === 'x' ? S.vx : S.vz;
+    const vd = clamp((f - p) * KP, -VMAX, VMAX);
+    v += clamp(vd - v, -AMAX * dt, AMAX * dt);
+    if (ax === 'x') { S.vx = v; S.tx = p + v * dt; } else { S.vz = v; S.tz = p + v * dt; }
+  }
+  S.world.bxT = S.tx; S.world.bzT = S.tz;
+}
+
+function step(dt) {
+  const w = S.world;
+  const playing = S.phase === 'play';
+  if (S.phase === 'countdown' || playing) {
+    const kx = (S.keys.has('ArrowRight') || S.keys.has('d') ? 1 : 0) - (S.keys.has('ArrowLeft') || S.keys.has('a') ? 1 : 0);
+    const kz = (S.keys.has('ArrowDown') || S.keys.has('s') ? 1 : 0) - (S.keys.has('ArrowUp') || S.keys.has('w') ? 1 : 0);
+    if (kx) S.fx = clamp(S.fx + kx * 7 * dt, -BOX_RANGE_X, BOX_RANGE_X);
+    if (kz) S.fz = clamp(S.fz + kz * 7 * dt, -BOX_RANGE_Z, BOX_RANGE_Z);
+    if (S.keys.has(' ') || S.keys.has('Enter')) { if (playing && !S.pouring) { S.pouring = true; S.pourAcc = 1; S.keyPour = true; } }
+    else if (S.keyPour) { S.pouring = false; S.keyPour = false; }
+  }
+  if (S.phase === 'title') demoStep(dt);
+  moveBox(dt);
+
+  if (playing) {
+    pourStep(dt);
+    if (S.pouring && !S.everPoured) { S.everPoured = true; ui.hint.hidden = true; }
+  } else if (S.phase !== 'title') { S.pouring = false; pourStep(dt); }
+
+  w.step(dt);
+
+  // 箱を急に動かした
+  const acc = Math.hypot(w.bvx - S.lastBv[0], w.bvz - S.lastBv[1]) / dt;
+  S.lastBv = [w.bvx, w.bvz];
+  if (S.phase !== 'title' && acc > 55 && S.score > 20) {
+    snd.play('shake', { vol: Math.min(0.9, acc / 200), rate: 0.9 + Math.random() * 0.2, gap: 0.3 });
+    S.shake = Math.max(S.shake, Math.min(3, acc / 60));
+  }
+
+  // こぼれた玉
+  const { x, y, z, tag } = w;
+  const lx = BOX_HALF_W + R * 0.3, lz = BOX_HALF_D + R * 0.3;
+  for (let i = w.n - 1; i >= 0; i--) {
+    if (!tag[i]) {
+      if (y[i] < BOX.h - 0.2 && (Math.abs(x[i] - w.bx) > lx || Math.abs(z[i] - w.bz) > lz)) {
+        tag[i] = 1;
+        if (playing) onSpill(x[i]);
+      }
+    } else {
+      w.age[i] += dt;
+      if (w.age[i] > 7 || y[i] < FLOOR_Y - 3) w.remove(i);
+    }
+  }
+
+  // 音
+  if (S.phase !== 'title') {
+    if (w.impacts) {
+      const v = Math.min(1, 0.15 + w.impacts * 0.06) * Math.min(1, w.impactPow / 60);
+      snd.play('chin', { vol: v * 0.8, rate: 0.85 + Math.random() * 0.5, pan: (w.impactX - view.camera.position.x) / 10, gap: 0.04 });
+    }
+    if (S.pouring) {
+      S.jaraT -= dt;
+      if (S.jaraT <= 0) {
+        S.jaraT = 0.14 + Math.random() * 0.08;
+        snd.play('jara', { vol: 0.25 + Math.min(1, S.pourHeld) * 0.3, rate: 0.9 + Math.random() * 0.25 });
+      }
+    }
+  }
+
+  // 時間
+  if (S.phase === 'countdown') {
+    S.t += dt;
+    const k = Math.ceil(3 - S.t);
+    if (k > 0 && S.shown.cd !== k) { S.shown.cd = k; flash(String(k)); }
+    if (S.t >= 3) beginPlay();
+  } else if (playing) {
+    S.t += dt;
+    S.timeLeft = Math.max(0, GAME_TIME - S.t);
+    if (S.timeLeft <= 10 && !S.shown.hurry) { S.shown.hurry = true; snd.bgmRate(1.12); }
+    if (S.timeLeft <= 0) endGame('time');
+  } else if (S.phase === 'settle') {
+    S.t += dt;
+    let maxV = 0;
+    for (let i = 0; i < w.n; i++) if (!tag[i]) maxV = Math.max(maxV, w.speed(i));
+    S.settleFrames = maxV < 2.5 ? S.settleFrames + 1 : 0;
+    if (S.t > 5 || (S.t > 1.2 && S.settleFrames > 20)) finish();
+  }
+
+  S.shake = Math.max(0, S.shake - dt * 10);
+}
+
+function onSpill(sx) {
+  S.spilled++;
+  snd.play('cursor', { vol: 0.35, rate: 0.7 + Math.random() * 0.2, pan: (sx - view.camera.position.x) / 10, gap: 0.05 });
+  ui.spillBox.classList.remove('flash'); void ui.spillBox.offsetWidth; ui.spillBox.classList.add('flash');
+  if (S.spilled >= SPILL_LIMIT) endGame('spill');
+}
+
+// タイトル画面の見本（自動で盛る）
+function demoStep(dt) {
+  S.demoT += dt;
+  const t = S.demoT;
+  S.fx = Math.sin(t * 0.6) * BOX_RANGE_X * 0.7;
+  S.fz = Math.sin(t * 0.43) * BOX_RANGE_Z * 0.7;
+  S.pouring = (t % 8) < 6;
+  pourStep(dt, 16);
+  if (S.world.n > 620) { const w = newWorld(); w.bx = w.bxT = S.tx; w.bz = w.bzT = S.tz; S.world = w; }
+}
+
+// ---------- 表示 ----------
+function updateHud(force = false) {
+  const sc = S.score, tl = Math.ceil(S.timeLeft), sp = S.spilled;
+  if (force || S.shown.sc !== sc) { ui.score.textContent = sc; S.shown.sc = sc; }
+  if (force || S.shown.tl !== tl) {
+    ui.time.textContent = tl; S.shown.tl = tl;
+    ui.time.classList.toggle('hurry', tl <= 10 && S.phase === 'play');
+  }
+  if (force || S.shown.sp !== sp) {
+    ui.spill.textContent = sp; S.shown.sp = sp;
+    ui.spillBar.style.width = `${Math.min(100, (sp / SPILL_LIMIT) * 100)}%`;
+  }
+}
+
+// 上から見た箱の地図（高さで色分け）。出口の位置に十字。
+const MAP_W = BOX.w, MAP_D = BOX.d;
+const mapTop = new Float32Array(MAP_W * MAP_D);
+function drawMap() {
+  const cv = ui.map, g = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const w = S.world;
+  mapTop.fill(-1);
+  for (let i = 0; i < w.n; i++) {
+    if (w.tag[i] || w.y[i] > SPOUT.y - 1.2) continue;
+    if (!w.sleep[i] && w.speed(i) > 14) continue;
+    const cx = Math.floor(w.x[i] - w.bx + MAP_W / 2), cz = Math.floor(w.z[i] - w.bz + MAP_D / 2);
+    if (cx < 0 || cx >= MAP_W || cz < 0 || cz >= MAP_D) continue;
+    const k = cz * MAP_W + cx;
+    if (w.y[i] + R > mapTop[k]) mapTop[k] = w.y[i] + R;
+  }
+  g.clearRect(0, 0, W, H);
+  const cw = W / MAP_W, ch = H / MAP_D;
+  for (let cz = 0; cz < MAP_D; cz++) for (let cx = 0; cx < MAP_W; cx++) {
+    const h = mapTop[cz * MAP_W + cx];
+    g.fillStyle = h < 0 ? 'rgba(80,10,30,0.9)' : heightColor(h);
+    g.fillRect(cx * cw + 0.5, cz * ch + 0.5, cw - 1, ch - 1);
+  }
+  // 出口（箱から見た位置）
+  const sx = (SPOUT.x - w.bx + MAP_W / 2) * cw, sz = (SPOUT.z - w.bz + MAP_D / 2) * ch;
+  g.strokeStyle = '#fff'; g.lineWidth = 2;
+  g.beginPath(); g.arc(sx, sz, 5, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(sx - 9, sz); g.lineTo(sx + 9, sz); g.moveTo(sx, sz - 9); g.lineTo(sx, sz + 9); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1.5; g.strokeRect(0.75, 0.75, W - 1.5, H - 1.5);
+}
+function heightColor(h) {
+  // 縁より下：青→緑、縁より上：黄→赤
+  const r = BOX.h;
+  if (h <= r) {
+    const k = Math.max(0, h / r);
+    return `hsl(${220 - k * 100},75%,${35 + k * 15}%)`;
+  }
+  const k = Math.min(1, (h - r) / 3);
+  return `hsl(${60 - k * 60},95%,${55 - k * 5}%)`;
+}
+
+let msgTimer = 0;
+function flash(html) {
+  ui.msg.innerHTML = html;
+  ui.msg.className = '';
+  void ui.msg.offsetWidth;
+  ui.msg.className = 'show';
+  clearTimeout(msgTimer);
+}
+function stay(html) {
+  ui.msg.innerHTML = html;
+  ui.msg.className = '';
+  void ui.msg.offsetWidth;
+  ui.msg.className = 'stay';
+}
+
+// ---------- ループ ----------
+let last = performance.now(), acc = 0;
+// 重い端末では画質を下げる
+const perf = { frames: 0, time: 0, checked: false, low: false };
+function frame(now) {
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.1) dt = 0.1;
+  acc += dt;
+  let steps = 0;
+  while (acc >= STEP && steps < 3) { step(STEP); acc -= STEP; steps++; }
+  if (steps === 3) acc = 0;
+  const inGame = S.phase === 'play' || S.phase === 'settle' || S.phase === 'countdown';
+  if (inGame || S.phase === 'title') {
+    const { c, top } = countBox();
+    if (inGame) { S.score = c; updateHud(); }
+    S.height = heightOf(top);
+    S.landY = landHeight();
+  }
+  if (inGame) {
+    S.mapT -= dt;
+    if (S.mapT <= 0) { S.mapT = 0.12; drawMap(); ui.mapH.textContent = `山 ${S.height.toFixed(1)}cm`; }
+  }
+  view.update({
+    world: S.world, lever: S.lever, phase: S.phase === 'settle' ? 'play' : S.phase,
+    shake: S.shake, landY: S.landY, showMarker: S.phase === 'play' || S.phase === 'countdown',
+  }, dt);
+  view.render();
+  // 画質の自動調整（最初の 3 秒のゲーム中の平均で判断）
+  if (!perf.checked && inGame) {
+    perf.frames++; perf.time += dt;
+    if (perf.time > 3) {
+      perf.checked = true;
+      if (perf.time / perf.frames > 1 / 40) { perf.low = true; view.setLowQuality(true); }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- 操作 ----------
+// 押すと玉が出る。押したまま動かすと箱が動く（横 → 左右、縦 → 手前・奥）
+let ptr = null;
+const DRAG = () => 13 / (360 * U);   // 画面の幅いっぱいなぞると 13 玉ぶん動く
+stage.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button, .screen')) return;
+  snd.unlock();
+  if (S.phase !== 'play' && S.phase !== 'countdown') return;
+  e.preventDefault();
+  ptr = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  try { stage.setPointerCapture(e.pointerId); } catch (err) { /* 古いブラウザ */ }
+  if (S.phase === 'play') { S.pouring = true; S.pourAcc = 1; }
+});
+stage.addEventListener('pointermove', (e) => {
+  if (!ptr || e.pointerId !== ptr.id) return;
+  const k = DRAG();
+  S.fx = clamp(S.fx + (e.clientX - ptr.x) * k, -BOX_RANGE_X, BOX_RANGE_X);
+  S.fz = clamp(S.fz + (e.clientY - ptr.y) * k, -BOX_RANGE_Z, BOX_RANGE_Z);
+  ptr.x = e.clientX; ptr.y = e.clientY;
+});
+const up = (e) => {
+  if (!ptr || e.pointerId !== ptr.id) return;
+  ptr = null;
+  if (!S.keyPour) S.pouring = false;
+};
+stage.addEventListener('pointerup', up);
+stage.addEventListener('pointercancel', up);
+stage.addEventListener('lostpointercapture', up);
+
+window.addEventListener('keydown', (e) => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if ([' ', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(k)) e.preventDefault();
+  if (e.repeat) return;
+  S.keys.add(k);
+  if ((k === 'Enter' || k === ' ') && (S.phase === 'title' || S.phase === 'result') && !e.target.closest?.('button')) startGame();
+});
+window.addEventListener('keyup', (e) => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  S.keys.delete(k);
+});
+window.addEventListener('blur', () => { S.keys.clear(); ptr = null; if (!S.keyPour) S.pouring = false; });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) snd.suspend(); else snd.resume();
+});
+
+// ボタン
+$('startBtn').addEventListener('click', startGame);
+$('retryBtn').addEventListener('click', startGame);
+$('howtoBtn').addEventListener('click', () => {
+  snd.unlock(); snd.play('button', { vol: 0.5 }); snd.playBgm('bgm_title');
+  setPhase('howto');
+});
+$('howtoClose').addEventListener('click', () => { snd.play('button', { vol: 0.5 }); setPhase('title'); });
+$('toTitleBtn').addEventListener('click', () => { snd.play('button', { vol: 0.5 }); toTitle(); });
+$('shareBtn').addEventListener('click', share);
+ui.mute.addEventListener('click', () => {
+  snd.unlock();
+  snd.setMuted(!snd.muted);
+  ui.mute.classList.toggle('off', snd.muted);
+  if (!snd.muted && !snd.bgm) snd.playBgm(S.phase === 'play' ? 'bgm_game' : 'bgm_title');
+});
+ui.mute.classList.toggle('off', snd.muted);
+// タイトルでどこかを触ったら BGM を鳴らす
+ui.title.addEventListener('pointerdown', () => { snd.unlock(); if (S.phase === 'title') snd.playBgm('bgm_title'); });
+
+function share() {
+  const f = S.final || { score: 0, height: 0, spilled: 0 };
+  const r = rankOf(f.score);
+  const url = location.href.split('#')[0].split('?')[0];
+  const text = `パチ盛り！でドル箱に ${f.score}玉 盛った！【${r[1]}】\n山の高さ ${f.height.toFixed(1)}cm ／ こぼれ ${f.spilled}玉\n#パチ盛り`;
+  snd.play('button', { vol: 0.5 });
+  if (navigator.share) {
+    navigator.share({ text, url }).catch(() => {});
+  } else {
+    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener');
+  }
+}
+
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+// オフライン用
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// 確認用（?debug）
+if (/[?&]debug\b/.test(location.search)) window.__pachi = { S, startGame, endGame, countBox, view, perf };
+
+toTitle();
+requestAnimationFrame(frame);

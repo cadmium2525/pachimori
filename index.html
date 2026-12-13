@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>パチ盛り！ ドル箱山盛りチャレンジ</title>
+<meta name="description" content="ドル箱にパチンコ玉をどれだけ盛れるか競う、物理演算パズル。スマホ・PCのブラウザで無料で遊べます。">
+<meta name="theme-color" content="#1a0b2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="パチ盛り！">
+<meta property="og:title" content="パチ盛り！ ドル箱山盛りチャレンジ">
+<meta property="og:description" content="ドル箱にパチンコ玉をどれだけ盛れるか競う物理ゲーム">
+<meta property="og:type" content="website">
+<meta property="og:image" content="icons/icon-512.png">
+<meta name="twitter:card" content="summary">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./lib/three.min.js" } }</script>
+</head>
+<body>
+<canvas id="cv" aria-label="ゲーム画面"></canvas>
+<div id="stage">
+
+  <div id="hud" hidden>
+    <div class="hud-box hud-score"><span class="lbl">盛り玉</span><b id="hudScore">0</b></div>
+    <div class="hud-box hud-time"><span class="lbl">のこり</span><b id="hudTime">60</b></div>
+    <div class="hud-box hud-spill"><span class="lbl">こぼれ</span><b id="hudSpill">0</b><small id="hudSpillMax">/40</small>
+      <div class="meter"><i id="spillBar"></i></div>
+    </div>
+    <div class="mapbox"><canvas id="map" width="144" height="96" aria-label="上から見た箱"></canvas><span id="mapH">山 0.0cm</span></div>
+  </div>
+
+  <div id="msg" aria-live="polite"></div>
+  <div id="hint" hidden>押すと玉が出る ／ 押したままスライドでドル箱が動く</div>
+
+  <section id="title" class="screen">
+    <div class="logo">
+      <span class="logo-sub">ドル箱山盛りチャレンジ</span>
+      <h1>パチ盛り<em>！</em></h1>
+    </div>
+    <p class="lead">大当たりの出玉を、ドル箱に<br>どこまで<strong>山盛り</strong>にできるか！</p>
+    <div class="best">ベスト <b id="bestScore">-</b> 玉 <span id="bestRank"></span></div>
+    <button class="btn btn-main" id="startBtn">スタート</button>
+    <button class="btn btn-sub" id="howtoBtn">あそびかた</button>
+  </section>
+
+  <section id="howto" class="screen" hidden>
+    <h2>あそびかた</h2>
+    <ol>
+      <li><b>画面を押している間</b>、下皿から玉が出ます。長く押すほど勢いが増します。</li>
+      <li>押したまま<b>スライド</b>すると、ドル箱が前後左右に動きます。黄色い輪が玉の落ちる場所です。</li>
+      <li>右上の地図は箱を上から見たもの。<b>青いところ</b>が低く、<b>赤いところ</b>は縁より高く盛れています。</li>
+      <li>制限時間は <b data-game-time>60</b>秒。終わったときに箱に乗っている玉の数がスコアです。</li>
+      <li>こぼした玉が <b data-spill-limit>40</b>個 になると、その場で終了！ 箱を急に動かすと山が崩れます。</li>
+      <li class="pc">PC：マウスでも同じ操作。キーボードなら 矢印キーで移動、スペースで玉を出す。</li>
+    </ol>
+    <button class="btn btn-main" id="howtoClose">わかった！</button>
+  </section>
+
+  <section id="result" class="screen" hidden>
+    <div class="res-head" id="resHead">結果</div>
+    <div class="res-score"><b id="resScore">0</b><span>玉</span></div>
+    <div class="res-rank" id="resRank"></div>
+    <div class="res-comment" id="resComment"></div>
+    <div class="res-new" id="resNew" hidden>自己ベスト更新！</div>
+    <dl class="res-stats">
+      <div><dt>山の高さ</dt><dd id="resHeight">-</dd></div>
+      <div><dt>こぼれ</dt><dd id="resSpill">-</dd></div>
+      <div><dt>ベスト</dt><dd id="resBest">-</dd></div>
+    </dl>
+    <button class="btn btn-main" id="retryBtn">もう一回</button>
+    <div class="row">
+      <button class="btn btn-share" id="shareBtn">結果をシェア</button>
+      <button class="btn btn-sub" id="toTitleBtn">タイトルへ</button>
+    </div>
+  </section>
+
+  <button id="muteBtn" class="icon-btn" aria-label="音のオン・オフ">♪</button>
+</div>
+<noscript>このゲームを遊ぶには JavaScript を有効にしてください。</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

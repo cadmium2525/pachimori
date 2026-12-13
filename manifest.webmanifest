@@ -1,0 +1,17 @@
+{
+  "name": "パチ盛り！ ドル箱山盛りチャレンジ",
+  "short_name": "パチ盛り！",
+  "description": "ドル箱にパチンコ玉をどれだけ盛れるか競う物理ゲーム",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a0b2e",
+  "theme_color": "#1a0b2e",
+  "lang": "ja",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

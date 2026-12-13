@@ -1,0 +1,253 @@
+{
+ "name": "ファンク #2",
+ "bpm": 112,
+ "sig": [
+  4,
+  4
+ ],
+ "bars": 16,
+ "key": "E dorian",
+ "style": "funk",
+ "seed": 2,
+ "loop": true,
+ "tail": 0,
+ "chords": [
+  [
+   0,
+   "Em9"
+  ],
+  [
+   8,
+   "Am7"
+  ],
+  [
+   12,
+   "B7#9"
+  ],
+  [
+   16,
+   "Em9"
+  ],
+  [
+   24,
+   "Am7"
+  ],
+  [
+   28,
+   "B7#9"
+  ],
+  [
+   32,
+   "Am7"
+  ],
+  [
+   40,
+   "Em7"
+  ],
+  [
+   48,
+   "Am7"
+  ],
+  [
+   56,
+   "Em7"
+  ]
+ ],
+ "sections": [
+  {
+   "at": 0,
+   "len": 32,
+   "name": "A",
+   "label": "A"
+  },
+  {
+   "at": 32,
+   "len": 32,
+   "name": "B",
+   "label": "サビ"
+  }
+ ],
+ "sends": {
+  "reverb": {
+   "size": 1.2,
+   "decay": 2.2
+  }
+ },
+ "master": {
+  "loudness": -14
+ },
+ "tracks": [
+  {
+   "id": "keys",
+   "name": "エレピ",
+   "inst": "epiano",
+   "volume": -5.5,
+   "pan": -0.15,
+   "sends": {
+    "reverb": 0.12
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "funk",
+      "tensions": true,
+      "register": 62,
+      "vel": 0.6,
+      "seed": 2001
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "funk",
+      "tensions": true,
+      "register": 62,
+      "vel": 0.6,
+      "seed": 2002
+     }
+    }
+   ]
+  },
+  {
+   "id": "organ",
+   "name": "オルガン",
+   "inst": "organ",
+   "volume": -2,
+   "pan": 0.2,
+   "sends": {
+    "reverb": 0.15
+   },
+   "clips": [
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "pad",
+      "register": 64,
+      "maxNotes": 3,
+      "vel": 0.45,
+      "seed": 2012
+     }
+    }
+   ]
+  },
+  {
+   "id": "mel",
+   "name": "ブラス",
+   "inst": "brass",
+   "volume": 0.5,
+   "sends": {
+    "reverb": 0.15
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.5,
+      "lo": 60,
+      "hi": 80,
+      "scale": "penta",
+      "form": "ABAB",
+      "seed": 6881
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.6,
+      "lo": 60,
+      "hi": 80,
+      "scale": "penta",
+      "form": "ABAB",
+      "seed": 5295
+     }
+    }
+   ]
+  },
+  {
+   "id": "bass",
+   "name": "ベース",
+   "inst": "ebass",
+   "volume": -4.5,
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "funk",
+      "lo": 28,
+      "hi": 47,
+      "chromatic": 0.3,
+      "seed": 2031
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "funk",
+      "lo": 28,
+      "hi": 47,
+      "chromatic": 0.3,
+      "seed": 2032
+     }
+    }
+   ]
+  },
+  {
+   "id": "drums",
+   "name": "ドラム",
+   "type": "drums",
+   "kit": "acoustic",
+   "volume": 2.5,
+   "sends": {
+    "reverb": 0.06
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "funk",
+      "seed": 2041,
+      "intensity": 0.5
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "funk",
+      "seed": 2042,
+      "intensity": 0.85,
+      "crash": true
+     }
+    }
+   ]
+  }
+ ],
+ "compose": {
+  "style": "funk",
+  "seed": 2,
+  "key": "E dorian",
+  "energy": 0.6,
+  "bpm": 112,
+  "loop": true
+ }
+}

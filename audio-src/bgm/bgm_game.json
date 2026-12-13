@@ -1,0 +1,313 @@
+{
+ "name": "かわいい #4",
+ "bpm": 136,
+ "sig": [
+  4,
+  4
+ ],
+ "bars": 16,
+ "key": "Bb major",
+ "style": "kawaii",
+ "seed": 4,
+ "loop": true,
+ "tail": 0,
+ "chords": [
+  [
+   0,
+   "Bb"
+  ],
+  [
+   4,
+   "Eb"
+  ],
+  [
+   8,
+   "Bb"
+  ],
+  [
+   12,
+   "F"
+  ],
+  [
+   16,
+   "Bb"
+  ],
+  [
+   20,
+   "Eb"
+  ],
+  [
+   24,
+   "Bb"
+  ],
+  [
+   28,
+   "F"
+  ],
+  [
+   32,
+   "Eb"
+  ],
+  [
+   36,
+   "F"
+  ],
+  [
+   40,
+   "Dm"
+  ],
+  [
+   44,
+   "Gm"
+  ],
+  [
+   48,
+   "Eb"
+  ],
+  [
+   52,
+   "F"
+  ],
+  [
+   56,
+   "Bb"
+  ]
+ ],
+ "sections": [
+  {
+   "at": 0,
+   "len": 32,
+   "name": "A",
+   "label": "A"
+  },
+  {
+   "at": 32,
+   "len": 32,
+   "name": "B",
+   "label": "サビ"
+  }
+ ],
+ "sends": {
+  "reverb": {
+   "size": 1,
+   "decay": 1.6
+  }
+ },
+ "master": {
+  "loudness": -14
+ },
+ "tracks": [
+  {
+   "id": "marimba",
+   "name": "マリンバ",
+   "inst": "marimba",
+   "volume": 0,
+   "pan": -0.15,
+   "sends": {
+    "reverb": 0.15
+   },
+   "humanize": {
+    "time": 0.005,
+    "vel": 0.06
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "arp-comp",
+      "register": 62,
+      "vel": 0.6,
+      "seed": 4001
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "arp-comp",
+      "register": 62,
+      "vel": 0.6,
+      "seed": 4002
+     }
+    }
+   ]
+  },
+  {
+   "id": "pizz",
+   "name": "ピチカート",
+   "inst": "pizz",
+   "volume": -4,
+   "pan": 0.2,
+   "sends": {
+    "reverb": 0.18
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "offbeat",
+      "register": 64,
+      "maxNotes": 3,
+      "vel": 0.6,
+      "seed": 4011
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "chords",
+      "style": "quarters",
+      "register": 64,
+      "maxNotes": 3,
+      "vel": 0.6,
+      "seed": 4012
+     }
+    }
+   ]
+  },
+  {
+   "id": "box",
+   "name": "オルゴール",
+   "inst": "musicbox",
+   "volume": 5,
+   "pan": 0.3,
+   "sends": {
+    "reverb": 0.3,
+    "delay": 0.15
+   },
+   "clips": [
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "arp",
+      "pattern": "up",
+      "rate": "1/8",
+      "octaves": 2,
+      "register": 74,
+      "gate": 0.9,
+      "vel": 0.45,
+      "seed": 4022
+     }
+    }
+   ]
+  },
+  {
+   "id": "mel",
+   "name": "グロッケン",
+   "inst": "glock",
+   "volume": 0,
+   "sends": {
+    "reverb": 0.25,
+    "delay": 0.1
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.55,
+      "lo": 72,
+      "hi": 93,
+      "scale": "penta",
+      "pickup": 0.7,
+      "seed": 1675
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "melody",
+      "density": 0.65,
+      "lo": 72,
+      "hi": 93,
+      "scale": "penta",
+      "pickup": 0.7,
+      "seed": 8717
+     }
+    }
+   ]
+  },
+  {
+   "id": "bass",
+   "name": "ベース",
+   "inst": "pluckbass",
+   "volume": 0,
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "half",
+      "lo": 33,
+      "hi": 52,
+      "seed": 4041
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "bass",
+      "style": "synco",
+      "lo": 33,
+      "hi": 52,
+      "seed": 4042
+     }
+    }
+   ]
+  },
+  {
+   "id": "drums",
+   "name": "パーカッション",
+   "type": "drums",
+   "kit": "acoustic",
+   "volume": 2.5,
+   "sends": {
+    "reverb": 0.08
+   },
+   "clips": [
+    {
+     "at": 0,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "light",
+      "seed": 4051,
+      "intensity": 0.5
+     }
+    },
+    {
+     "at": 32,
+     "len": 32,
+     "gen": {
+      "type": "drums",
+      "fill": 4,
+      "style": "pop",
+      "seed": 4052,
+      "intensity": 0.85,
+      "crash": true
+     }
+    }
+   ]
+  }
+ ],
+ "compose": {
+  "style": "kawaii",
+  "seed": 4,
+  "key": "Bb major",
+  "energy": 0.6,
+  "bpm": 136,
+  "loop": true
+ }
+}

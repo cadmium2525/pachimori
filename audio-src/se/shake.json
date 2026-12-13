@@ -1,0 +1,10 @@
+{
+  "layers": [
+    { "src": "crackle", "density": 240, "width": 1, "len": 0.7, "filter": { "type": "bp", "freq": 3600, "q": 0.7 }, "amp": [[0, 0], [0.05, 1], [0.25, 0.6], [0.32, 1], [0.7, 0]], "gain": 0 },
+    { "src": "crackle", "density": 120, "width": 1, "len": 0.7, "filter": { "type": "hp", "freq": 6500 }, "amp": [[0, 0], [0.04, 1], [0.7, 0]], "gain": -6 },
+    { "src": "sine", "freq": [[0, 140], [0.12, 70, "exp"]], "amp": { "a": 0.002, "d": 0.2 }, "gain": -10 },
+    { "at": 0.27, "src": "sine", "freq": [[0, 130], [0.12, 65, "exp"]], "amp": { "a": 0.002, "d": 0.2 }, "gain": -12 }
+  ],
+  "fx": [{ "type": "reverb", "size": 0.6, "decay": 0.5, "mix": 0.12 }],
+  "normalize": -1, "seed": 5
+}
