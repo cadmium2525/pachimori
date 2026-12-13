@@ -11,6 +11,8 @@ export const FLOOR_Y = -4.2;                     // ホールの床
 export const SPOUT = { x: 0, y: 11, z: 0 };
 export const BOX_RANGE_X = BOX.w / 2 - R - 0.1;
 export const BOX_RANGE_Z = BOX.d / 2 - R - 0.1;
+// 後半（手盛り）と計数のときの箱の位置（台の下から手前へ引き出す。下皿の陰にならないように）
+export const PULL_Z = 6;
 
 // 制限時間はなし。前半（台から注ぐ）→「手盛りへ」→ 後半（手で置く）→「精算」で終了。
 // こぼした玉が SPILL_LIMIT 個になったら、その場で終了。

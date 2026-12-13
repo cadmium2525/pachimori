@@ -16,6 +16,8 @@ const FILES = {
   button: 'assets/audio/se_button.mp3',
   cursor: 'assets/audio/se_cursor.mp3',
   phase: 'assets/audio/se_phase.mp3',
+  count: 'assets/audio/se_count.mp3',
+  print: 'assets/audio/se_print.mp3',
 };
 
 // BGM のループの長さ（秒）。audio-src/build.mjs が書き出した値（ファイルの終わりには頭の 0.5 秒が足してある）

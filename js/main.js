@@ -4,9 +4,11 @@ import { Scene3D } from './scene3d.js';
 import { Sound } from './audio.js';
 import {
   BOX, BOX_HALF_W, BOX_HALF_D, FLOOR_Y, SPOUT, BOX_RANGE_X, BOX_RANGE_Z,
-  HAND_MAX, HAND_START, SPILL_LIMIT, CM_PER_UNIT, rankOf,
+  HAND_MAX, HAND_START, SPILL_LIMIT, CM_PER_UNIT, PULL_Z, rankOf,
 } from './config.js';
 import { HAND_RANGE_X, HAND_RANGE_Z, HAND_OFFSETS, planDrop, dropBalls, handWobble, refillTime } from './hand.js';
+import { COUNTER, TALLY, tiltAngle, backAngle, shakeAngle, catchBalls, clearFootprint } from './tally.js';
+import { drawSeg } from './seg7.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = document.body;
@@ -28,6 +30,8 @@ const ui = {
   mute: $('muteBtn'),
   phaseTag: $('phaseTag'),
   handbar: $('handbar'), handN: $('handN'), handMinus: $('handMinus'), handPlus: $('handPlus'),
+  tally: $('tally'), tallyLed: $('tallyLed'), tallyLamp: $('tallyLamp'), tallyState: $('tallyState'), tallySkip: $('tallySkip'),
+  receipt: $('receipt'), rcDate: $('rcDate'), rcBalls: $('rcBalls'), rcHeight: $('rcHeight'), rcSpill: $('rcSpill'), rcRank: $('rcRank'),
 };
 ui.spillMax.textContent = `/${SPILL_LIMIT}`;
 document.querySelectorAll('[data-spill-limit]').forEach((e) => { e.textContent = SPILL_LIMIT; });
@@ -35,7 +39,6 @@ document.querySelectorAll('[data-hand-max]').forEach((e) => { e.textContent = HA
 const HINT_POUR = '押すと玉が出る ／ 押したままスライドでドル箱が動く<br>いっぱいになったら「手盛りへ ▶」';
 const HINT_HAND = 'スライドで手を動かす ／ 指を離すと玉を置く';
 const SHIFT_TIME = 2.4;   // 前半から後半へ切り替わる間（秒）
-const PULL_Z = 6;         // 後半は箱を台の下から手前へ引き出す（下皿の陰にならないように）
 
 const S = {
   phase: 'title',
@@ -95,6 +98,8 @@ function setPhase(p) {
   ui.handbar.hidden = !(p === 'shift' || p === 'hand');
   ui.toHand.hidden = p !== 'play';
   ui.finishBtn.hidden = p !== 'hand';
+  ui.tally.hidden = p !== 'tally';
+  ui.tallySkip.hidden = p !== 'tally';
   ui.finishBtn.classList.remove('confirm');
   ui.finishBtn.textContent = '精算する';
   if (p === 'countdown' || p === 'play') ui.phaseTag.textContent = '前半 出玉タイム';
@@ -109,6 +114,7 @@ function resetBox() {
 
 function toTitle() {
   S.camMode = 'pour';
+  S.tally = null;
   setPhase('title');
   S.world = newWorld();
   resetBox();
@@ -129,7 +135,7 @@ function startGame() {
   Object.assign(S.hand, { x: 0, z: 0, ready: 1, t: 0, open: 0, queued: false, placed: 0, drops: 0 });
   setHandN(S.hand.n, true);
   S.pouring = false; S.pourHeld = 0; S.pourAcc = 0;
-  S.settleFrames = 0; S.final = null; S.shown = {};
+  S.settleFrames = 0; S.final = null; S.shown = {}; S.tally = null;
   S.everPoured = false;
   setPhase('countdown');
   snd.stopBgm(0.3);
@@ -203,23 +209,156 @@ function heightOf(top) { return top == null ? 0 : Math.max(0, (top + R - BOX.h) 
 function finish() {
   const { c, top } = countBox(true);
   const height = heightOf(top);
-  S.final = { score: c, height, spilled: S.spilled };
   const best = loadBest();
   const isNew = c > best.score;
+  S.final = { score: c, height, spilled: S.spilled, isNew, best: Math.max(c, best.score) };
   if (isNew) saveBest({ score: c, height: Math.max(height, best.height || 0) });
   else if (height > (best.height || 0)) saveBest({ ...best, height });
   ui.msg.className = ''; ui.msg.innerHTML = '';
+  startTally();
+}
+
+// ---------- 終わったあと：ドル箱を計数機に流し込んで数える ----------
+const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+
+function startTally() {
+  const w = S.world;
+  setPhase('tally');
+  S.camMode = 'tally';
+  ui.hint.hidden = true;
+  clearFootprint(w, PULL_Z);
+  let n0 = 0;
+  for (let i = 0; i < w.n; i++) if (!w.tag[i]) n0++;
+  S.tally = {
+    stage: 'move', st: 0, x0: S.tx, z0: S.tz, bz: PULL_Z, n0, caught: 0,
+    shown: 0, acc: 0, level: COUNTER.base, slide: 0, paper: 0, from: 0, busy: false, sndT: 0, pourT: 0,
+  };
+  S.tallyShown = -1;
+  ui.receipt.style.transition = 'none';
+  ui.receipt.style.height = '0px';
+  void ui.receipt.offsetWidth;
+  ui.receipt.style.transition = '';
+  ui.tallyState.textContent = '計数中';
+  drawTallyLed(0);
+  snd.play('countdown', { vol: 0.5, rate: 1.4 });
+}
+
+function tallyStep(dt) {
+  const T = S.tally, w = S.world, c = S.final.score;
+  S.t += dt; T.st += dt;
+  T.slide = Math.min(1, S.t / 0.9);
+  if (T.stage === 'move') {
+    // 箱を計数機の横（後半と同じ位置）へ
+    const k = ease(S.t / TALLY.move);
+    S.tx = S.fx = T.x0 * (1 - k); S.tz = S.fz = T.z0 + (PULL_Z - T.z0) * k;
+    S.vx = S.vz = 0;
+    w.bxT = S.tx; w.bzT = S.tz;
+    if (S.t >= TALLY.tilt) {
+      T.stage = 'tilt'; T.st = 0;
+      w.noSleep = true; w.tallWalls = 6; w.wakeAll();
+      snd.play('shake', { vol: 0.5, rate: 0.8 });
+    }
+  } else if (T.stage === 'tilt') {
+    w.rzT = tiltAngle(T.st);
+    if (T.st >= TALLY.tiltDur) { T.stage = 'hold'; T.st = 0; }
+  } else if (T.stage === 'hold') {
+    w.rzT = TALLY.angle + shakeAngle(T.st);
+    let rem = 0;
+    for (let i = 0; i < w.n; i++) if (!w.tag[i]) rem++;
+    if (rem === 0 || T.st >= TALLY.holdMax) {
+      // 箱の角に引っかかった玉は、数えたことにして片づける
+      for (let i = w.n - 1; i >= 0; i--) if (!w.tag[i]) { w.remove(i); T.caught++; }
+      T.stage = 'back'; T.st = 0; T.from = w.rz;
+    }
+  } else if (T.stage === 'back') {
+    w.rzT = backAngle(T.st, T.from);
+    if (T.st >= TALLY.backDur) { w.rz = w.rzT = 0; w.tallWalls = 0; w.noSleep = false; T.stage = 'count'; T.st = 0; }
+  } else if (T.stage === 'count') {
+    if (T.shown >= c && T.st > 0.35) { T.stage = 'print'; T.st = 0; printReceipt(); }
+  } else if (T.stage === 'print') {
+    T.paper = ease(T.st / 1.3);
+    if (T.st >= 2.7) showResult();
+  }
+  // 表示：ホッパーに入った分だけ数える（最後は必ずスコアちょうどになる）
+  const scaled = T.n0 ? Math.min(c, Math.round(T.caught * c / T.n0)) : c;
+  const late = T.stage === 'back' || T.stage === 'count' || T.stage === 'print';
+  const target = late ? c : scaled;
+  const gap = target - T.shown;
+  if (gap > 0) {
+    T.acc += dt * Math.max(260, gap * 3.5);
+    const add = Math.min(gap, Math.floor(T.acc));
+    T.acc -= add; T.shown += add;
+  } else T.acc = 0;
+  T.busy = T.shown < target;
+  // 数えきれていない玉が多いほど、ホッパーの中の山が高い
+  const back = Math.max(0, scaled - T.shown);
+  T.level += (COUNTER.base + Math.min(1.25, back / 110) - T.level) * Math.min(1, dt * 6);
+  if (T.busy) {
+    T.sndT -= dt;
+    if (T.sndT <= 0) { T.sndT = 0.13; snd.play('count', { vol: 0.32 + Math.min(0.3, gap / 300), rate: 0.96 + Math.random() * 0.08 }); }
+  }
+}
+
+// ホッパーに落ちた玉を数える（物理を進めたあと）
+function tallyCatch(dt) {
+  const T = S.tally;
+  const got = catchBalls(S.world, T.bz, T.level);
+  T.caught += got;
+  T.pourT -= dt;
+  if (got && T.pourT <= 0) {
+    T.pourT = 0.11;
+    snd.play('jara', { vol: Math.min(0.9, 0.25 + got * 0.08), rate: 0.85 + Math.random() * 0.2 });
+  }
+}
+
+const LED_FONT = '"Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif';
+function drawTallyLed(v) {
+  if (S.tallyShown === v) return;
+  S.tallyShown = v;
+  const cv = ui.tallyLed, g = cv.getContext('2d');
+  g.fillStyle = '#0a0503'; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = 'rgba(255,120,60,0.75)';
+  g.font = `900 30px ${LED_FONT}`;
+  g.textBaseline = 'middle';
+  g.fillText('玉数', 22, 75);
+  drawSeg(g, v, 5, 112, 22, 106);
+  g.fillText('玉', 540, 104);
+}
+
+function printReceipt() {
+  const f = S.final, T = S.tally;
+  const d = new Date();
+  const p2 = (v) => String(v).padStart(2, '0');
+  ui.rcDate.textContent = `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  ui.rcBalls.textContent = f.score;
+  ui.rcHeight.textContent = f.height.toFixed(1);
+  ui.rcSpill.textContent = f.spilled;
+  ui.rcRank.textContent = `【${rankOf(f.score)[1]}】`;
+  ui.receipt.style.height = `${ui.receipt.firstElementChild.offsetHeight}px`;
+  ui.tallyState.textContent = '計数完了';
+  T.busy = false;
+  snd.play('print', { vol: 0.7 });
+}
+
+// 結果発表（計数を飛ばしたときもここへ）
+function showResult() {
+  if (S.phase !== 'tally') return;
+  const w = S.world, T = S.tally, f = S.final, c = f.score;
+  // まだ箱やホッパーの上にある玉は片づけて、箱をもとに戻す
+  for (let i = w.n - 1; i >= 0; i--) if (!w.tag[i]) w.remove(i);
+  w.rz = w.rzT = 0; w.tallWalls = 0; w.noSleep = false;
+  Object.assign(T, { stage: 'done', shown: c, busy: false, slide: 1, paper: 1, level: COUNTER.base });
   setPhase('result');
   ui.resHead.textContent = S.endReason === 'spill' ? 'こぼしすぎで終了…' : '精算！ 結果は…';
   ui.resScore.textContent = '0';
   ui.resRank.textContent = '';
   ui.resComment.textContent = '';
   ui.resNew.hidden = true;
-  ui.resHeight.textContent = `${height.toFixed(1)}cm`;
-  ui.resSpill.textContent = `${S.spilled}玉`;
-  ui.resBest.textContent = `${Math.max(c, best.score)}玉`;
-  // 数え上げの演出
-  const dur = Math.min(2.4, 0.6 + c / 400);
+  ui.resHeight.textContent = `${f.height.toFixed(1)}cm`;
+  ui.resSpill.textContent = `${f.spilled}玉`;
+  ui.resBest.textContent = `${f.best}玉`;
+  // 数え上げ（計数機で数えたあとなので短く）
+  const dur = Math.min(1.2, 0.4 + c / 900);
   const t0 = performance.now();
   let lastShown = -1;
   const tick = () => {
@@ -228,7 +367,7 @@ function finish() {
     const v = Math.round(c * (1 - Math.pow(1 - k, 2)));
     if (v !== lastShown) {
       ui.resScore.textContent = v;
-      if (Math.floor(v / 15) !== Math.floor(lastShown / 15)) snd.play('coin', { vol: 0.35, rate: 1 + k * 0.5, gap: 0.05 });
+      if (Math.floor(v / 25) !== Math.floor(lastShown / 25)) snd.play('coin', { vol: 0.3, rate: 1 + k * 0.5, gap: 0.05 });
       lastShown = v;
     }
     if (k < 1) requestAnimationFrame(tick);
@@ -237,11 +376,17 @@ function finish() {
       ui.resRank.textContent = `【${r[1]}】`;
       ui.resComment.textContent = r[2];
       snd.play('fanfare', { vol: 0.8 });
-      if (isNew && c > 0) { ui.resNew.hidden = false; snd.play('record', { vol: 0.7, when: 1.2 }); }
+      if (f.isNew && c > 0) { ui.resNew.hidden = false; snd.play('record', { vol: 0.7, when: 1.2 }); }
       setTimeout(() => { if (S.phase === 'result') snd.playBgm('bgm_title', 1.5); }, 2200);
     }
   };
   requestAnimationFrame(tick);
+}
+
+function skipTally() {
+  if (S.phase !== 'tally' || S.t < 0.4) return;
+  snd.play('button', { vol: 0.4 });
+  showResult();
 }
 
 // ---------- 数える ----------
@@ -335,7 +480,7 @@ function step(dt) {
     else if (S.keyPour) { S.pouring = false; S.keyPour = false; }
   }
   if (S.phase === 'title') demoStep(dt);
-  if (S.phase === 'shift') pullBox(); else moveBox(dt);
+  if (S.phase === 'shift') pullBox(); else if (S.phase !== 'tally') moveBox(dt);
 
   if (playing) {
     pourStep(dt);
@@ -343,8 +488,10 @@ function step(dt) {
   } else if (S.phase !== 'title') { S.pouring = false; pourStep(dt); }
 
   if (S.phase === 'shift' || S.phase === 'hand') handStep(dt);
+  if (S.phase === 'tally') tallyStep(dt);
 
   w.step(dt);
+  if (S.tally && (S.phase === 'tally' || S.phase === 'result')) tallyCatch(dt);
 
   // 箱を急に動かした
   const acc = Math.hypot(w.bvx - S.lastBv[0], w.bvz - S.lastBv[1]) / dt;
@@ -359,7 +506,10 @@ function step(dt) {
   const lx = BOX_HALF_W + R * 0.3, lz = BOX_HALF_D + R * 0.3;
   for (let i = w.n - 1; i >= 0; i--) {
     if (!tag[i]) {
-      if (y[i] < BOX.h - 0.2 && (Math.abs(x[i] - w.bx) > lx || Math.abs(z[i] - w.bz) > lz)) {
+      if (w.rz !== 0 || w.tallWalls) {
+        // 傾けている間は、床まで落ちた玉だけ
+        if (y[i] < FLOOR_Y + R + 0.3) tag[i] = 1;
+      } else if (y[i] < BOX.h - 0.2 && (Math.abs(x[i] - w.bx) > lx || Math.abs(z[i] - w.bz) > lz)) {
         tag[i] = 1;
         // 切り替え中（箱を引き出している間）にこぼれた分は数えない
         if (active && S.phase !== 'shift') onSpill(x[i]);
@@ -587,7 +737,14 @@ function frame(now) {
     shake: S.shake, landY: S.landY, showMarker: S.phase === 'play' || S.phase === 'countdown',
     camMode: S.camMode, heapTop: S.heapTop,
     hand: (S.phase === 'shift' || S.phase === 'hand') && h.plan ? { pts: h.pts, top: h.y, n: h.n, ready: h.ready, open: h.open, x: S.world.bx + h.x, z: S.world.bz + h.z } : null,
+    tally: S.tally ? { bz: S.tally.bz, slide: S.tally.slide, level: S.tally.level, shown: S.tally.shown, busy: S.tally.busy, paper: S.tally.paper, score: S.final ? S.final.score : 0 } : null,
   }, dt);
+  if (S.phase === 'tally') {
+    const T = S.tally;
+    drawTallyLed(T.shown);
+    const lamp = T.busy ? 'on' : T.stage === 'print' ? 'done' : '';
+    if (ui.tallyLamp.className !== `tl-lamp ${lamp}`.trim()) ui.tallyLamp.className = `tl-lamp ${lamp}`.trim();
+  }
   view.render();
   // 画質の自動調整（最初の 3 秒のゲーム中の平均で判断）
   if (!perf.checked && inGame) {
@@ -608,6 +765,7 @@ const HAND_DRAG = () => 9 / (360 * U); // 後半の手は細かく動かせる�
 stage.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button, .screen, #handbar')) return;
   snd.unlock();
+  if (S.phase === 'tally') { skipTally(); return; }
   if (S.phase !== 'play' && S.phase !== 'countdown' && S.phase !== 'hand') return;
   if (ptr) return;   // 2 本目の指は無視
   e.preventDefault();
@@ -657,6 +815,7 @@ window.addEventListener('keydown', (e) => {
   if ((k === 'Enter' || k === ' ') && (S.phase === 'title' || S.phase === 'result') && !e.target.closest?.('button')) startGame();
   if (k === 'Enter' && S.phase === 'play') { e.preventDefault(); startShift(); }
   if (k === 'Escape' && S.phase === 'hand') pressFinish();
+  if ((k === 'Enter' || k === ' ' || k === 'Escape') && S.phase === 'tally') { e.preventDefault(); skipTally(); }
   if (S.phase === 'hand' || S.phase === 'shift') {
     if ((k === 'Enter' || k === ' ') && S.phase === 'hand') { e.preventDefault(); dropHand(); }
     else if (k === 'q' || k === '-' || k === '[') setHandN(S.hand.n - 1);
@@ -701,7 +860,7 @@ ui.mute.addEventListener('click', () => {
   snd.unlock();
   snd.setMuted(!snd.muted);
   ui.mute.classList.toggle('off', snd.muted);
-  if (!snd.muted && !snd.bgm) snd.playBgm(S.phase === 'play' ? 'bgm_game' : S.phase === 'hand' ? 'bgm_hand' : 'bgm_title');
+  if (!snd.muted && !snd.bgm && S.phase !== 'tally' && S.phase !== 'settle') snd.playBgm(S.phase === 'play' ? 'bgm_game' : S.phase === 'hand' ? 'bgm_hand' : 'bgm_title');
 });
 ui.mute.classList.toggle('off', snd.muted);
 // つかむ数のボタン（押し続けると続けて変わる）
@@ -742,7 +901,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 // 確認用（?debug）
 if (/[?&]debug\b/.test(location.search)) window.__pachi = {
-  S, startGame, endGame, countBox, view, perf, startShift, dropHand, setHandN,
+  S, startGame, endGame, countBox, view, perf, startShift, dropHand, setHandN, skipTally,
   // 早送り（描画せずに sec 秒ぶん進める）
   ff(sec) { for (let i = 0; i < sec * 60; i++) step(STEP); },
 };

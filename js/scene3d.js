@@ -7,6 +7,8 @@ import {
 } from 'three';
 import { R } from './physics3d.js';
 import { BOX, FLOOR_Y, SPOUT, HAND_MAX } from './config.js';
+import { COUNTER, TALLY } from './tally.js';
+import { drawSeg } from './seg7.js';
 
 const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif';
 
@@ -58,6 +60,7 @@ export class Scene3D {
     this.buildBalls(maxBalls);
     this.buildMarker();
     this.buildHand();
+    this.buildCounter();
     this.t = 0;
     this.faceT = 0;
   }
@@ -75,6 +78,7 @@ export class Scene3D {
     // 後半（手盛り）：箱に寄って、上から見下ろす
     this.handDist = Math.max(7.6 / Math.tan(hh), 6.6 / Math.tan(v));
     this.portrait = cam.aspect < 0.75;
+    this.tanV = Math.tan(v); this.tanH = Math.tan(hh);
   }
 
   setLowQuality(low) {
@@ -336,20 +340,175 @@ export class Scene3D {
     const label = new Mesh(new PlaneGeometry(7, 1.75), new MeshBasicMaterial({ map: lt, transparent: true, color: 0xdddddd }));
     label.position.set(0, b.h * 0.45, dO + 0.01);
     box.add(label);
-    // 台車
+    // 台車（箱を傾けても台車はそのまま）
+    const cart = this.cart = new Group();
+    this.scene.add(cart);
     const dark = new MeshStandardMaterial({ color: 0x30343d, roughness: 0.6, metalness: 0.4 });
-    add(ho * 2 - 0.6, 0.4, dO * 2 - 0.6, 0, -t - 0.2, 0, dark);
+    cart.add(add(ho * 2 - 0.6, 0.4, dO * 2 - 0.6, 0, -t - 0.2, 0, dark));
     const legH = -FLOOR_Y - t - 0.4 - 0.5;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const leg = new Mesh(new CylinderGeometry(0.18, 0.18, legH, 8), dark);
       leg.position.set(sx * (ho - 1), -t - 0.4 - legH / 2, sz * (dO - 1));
       leg.castShadow = true;
-      box.add(leg);
+      cart.add(leg);
       const wheel = new Mesh(new CylinderGeometry(0.45, 0.45, 0.3, 14), new MeshStandardMaterial({ color: 0x111111, roughness: 0.8 }));
       wheel.rotation.z = Math.PI / 2;
       wheel.position.set(sx * (ho - 1), FLOOR_Y + 0.45, sz * (dO - 1));
-      box.add(wheel);
+      cart.add(wheel);
     }
+  }
+
+  // ---------- 計数機（ジェットカウンター）：ホッパー・表示・計数票 ----------
+  buildCounter() {
+    const C = COUNTER, g = this.counter = new Group();
+    g.visible = false;
+    this.scene.add(g);
+    const cream = new MeshStandardMaterial({ color: 0xe9e3d3, roughness: 0.5, metalness: 0.05 });
+    const steel = new MeshStandardMaterial({ color: 0xc9ced8, roughness: 0.28, metalness: 0.85 });
+    const dark = new MeshStandardMaterial({ color: 0x24262c, roughness: 0.7, metalness: 0.3 });
+    const add = (w, h, d, x, y, z, m) => {
+      const me = new Mesh(new BoxGeometry(w, h, d), m);
+      me.position.set(x, y, z);
+      me.castShadow = true; me.receiveShadow = true;
+      g.add(me);
+      return me;
+    };
+    const x0 = C.x0, x1 = C.x0 + C.w, cx = (x0 + x1) / 2, zh = C.d / 2, wt = C.wall;
+    const yb = FLOOR_Y + 0.3, yIn = C.top - 1.9;          // 足の上・ホッパーの底
+    // 下の箱とホッパーの壁
+    add(C.w, yIn - yb, C.d, cx, (yb + yIn) / 2, 0, cream);
+    const hh = C.top - yIn, ym = (C.top + yIn) / 2;
+    add(wt, hh, C.d, x0 + wt / 2, ym, 0, cream);
+    add(wt, hh, C.d, x1 - wt / 2, ym, 0, cream);
+    add(C.w - wt * 2, hh, wt, cx, ym, -zh + wt / 2, cream);
+    add(C.w - wt * 2, hh, wt, cx, ym, zh - wt / 2, cream);
+    // ホッパーの中（ステンレスの底）と、ふちの金属
+    const floor = new Mesh(new PlaneGeometry(C.w - wt * 2, C.d - wt * 2), new MeshStandardMaterial({ color: 0x55595f, roughness: 0.4, metalness: 0.8 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(cx, yIn + 0.01, 0);
+    floor.receiveShadow = true;
+    g.add(floor);
+    const lip = 0.32, ly = C.top + 0.06;
+    add(lip, 0.14, C.d + 0.1, x0 + lip / 2 - 0.05, ly, 0, steel);
+    add(lip, 0.14, C.d + 0.1, x1 - lip / 2 + 0.05, ly, 0, steel);
+    add(C.w, 0.14, lip, cx, ly, -zh + lip / 2 - 0.05, steel);
+    add(C.w, 0.14, lip, cx, ly, zh - lip / 2 + 0.05, steel);
+    // 足
+    for (const sx of [x0 + 0.5, x1 - 0.5]) for (const sz of [-zh + 0.5, zh - 0.5]) add(0.6, 0.3, 0.6, sx, FLOOR_Y + 0.15, sz, dark);
+    // 前の銘板
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const gc = c.getContext('2d');
+    gc.fillStyle = '#c8102e'; gc.fillRect(0, 0, 512, 128);
+    gc.fillStyle = '#ffe9a8'; gc.fillRect(0, 10, 512, 4); gc.fillRect(0, 114, 512, 4);
+    gc.fillStyle = '#fff'; gc.textAlign = 'center'; gc.textBaseline = 'middle';
+    gc.font = `900 60px ${FONT}`; gc.fillText('玉 計 数 機', 256, 60);
+    const plate = new Mesh(new PlaneGeometry(5.2, 1.3), new MeshBasicMaterial({ map: canvasTex(c), color: 0xdddddd }));
+    plate.position.set(cx, (yb + C.top) / 2 - 0.2, zh + 0.01);
+    g.add(plate);
+    // ホッパーの中の玉の山（数えている間ゆれる）
+    const pts = [];
+    for (let layer = 0; layer < 2; layer++) {
+      for (let iz = 0; ; iz++) {
+        const z = -C.hz + R + 0.05 + iz * 0.87 + layer * 0.29;
+        if (z > C.hz - R) break;
+        for (let ix = 0; ; ix++) {
+          const x = C.ix0 + R + 0.05 + ix * 1.0 + ((iz + layer) % 2) * 0.5;
+          if (x > C.ix1 - R) break;
+          pts.push([x, -layer * 0.82, z]);
+        }
+      }
+    }
+    this.pilePts = pts;
+    const pile = this.pile = new InstancedMesh(this.balls.geometry, this.balls.material, pts.length);
+    pile.instanceMatrix.setUsage(DynamicDrawUsage);
+    pile.receiveShadow = true;
+    pile.frustumCulled = false;
+    g.add(pile);
+    this.pileLevel = null;
+    // 表示の塔（ホッパーの奥）
+    const tx0 = x1 - 4.6, tz1 = -zh, tz0 = -zh - 1.8, tTop = 3.4;
+    add(x1 - tx0, tTop - FLOOR_Y, tz1 - tz0, (tx0 + x1) / 2, (tTop + FLOOR_Y) / 2, (tz0 + tz1) / 2, cream);
+    add(x1 - tx0 + 0.1, 0.18, tz1 - tz0 + 0.1, (tx0 + x1) / 2, tTop + 0.09, (tz0 + tz1) / 2, steel);
+    const bez = add(4.1, 1.9, 0.12, (tx0 + x1) / 2, 1.45, tz1 + 0.06, dark);
+    bez.castShadow = false;
+    this.ledCanvas = document.createElement('canvas');
+    this.ledCanvas.width = 384; this.ledCanvas.height = 128;
+    this.ledTex = canvasTex(this.ledCanvas);
+    const led = new Mesh(new PlaneGeometry(3.8, 1.6), new MeshBasicMaterial({ map: this.ledTex }));
+    led.position.set((tx0 + x1) / 2, 1.45, tz1 + 0.13);
+    g.add(led);
+    this.ledShown = null;
+    this.drawLed(0);
+    // ランプ（数えている間点滅）
+    this.tallyLamp = new Mesh(new SphereGeometry(0.32, 14, 10), new MeshBasicMaterial({ color: 0x33ff66 }));
+    this.tallyLamp.position.set(x1 - 0.6, tTop + 0.45, tz1 - 0.6);
+    g.add(this.tallyLamp);
+    // 計数票の出口と、出てくる紙
+    add(1.7, 0.06, 0.3, tx0 + 1.4, tTop + 0.2, tz1 - 0.5, dark);
+    this.rcCanvas = document.createElement('canvas');
+    this.rcCanvas.width = 128; this.rcCanvas.height = 256;
+    this.rcTex = canvasTex(this.rcCanvas);
+    const pg = new PlaneGeometry(1.4, 2.8);
+    pg.translate(0, 1.4, 0);
+    const paper = this.paper = new Mesh(pg, new MeshBasicMaterial({ map: this.rcTex, side: DoubleSide, color: 0xeeeeee }));
+    paper.position.set(tx0 + 1.4, tTop + 0.22, tz1 - 0.5);
+    paper.rotation.x = -0.18;
+    paper.scale.y = 0.001;
+    paper.visible = false;
+    g.add(paper);
+  }
+
+  drawLed(v) {
+    const g = this.ledCanvas.getContext('2d');
+    g.fillStyle = '#0a0503'; g.fillRect(0, 0, 384, 128);
+    drawSeg(g, v, 5, 22, 18, 92);
+    this.ledTex.needsUpdate = true;
+    this.ledShown = v;
+  }
+
+  drawReceipt(score) {
+    const g = this.rcCanvas.getContext('2d');
+    g.fillStyle = '#fbfaf4'; g.fillRect(0, 0, 128, 256);
+    g.fillStyle = '#333'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `900 20px ${FONT}`; g.fillText('計数票', 64, 26);
+    g.fillRect(14, 44, 100, 2);
+    g.font = `900 40px ${FONT}`; g.fillText(String(score), 64, 92);
+    g.font = `700 16px ${FONT}`; g.fillText('玉', 64, 126);
+    g.fillRect(14, 146, 100, 2);
+    for (let i = 0; i < 26; i++) g.fillRect(18 + i * 3.6, 170, (i * 7) % 3 + 1, 34);
+    g.font = `700 12px ${FONT}`; g.fillText('パチ盛り！', 64, 226);
+    this.rcTex.needsUpdate = true;
+  }
+
+  /** 計数機：t = { bz, slide(0〜1), level, shown, busy, paper(0〜1), score } */
+  updateCounter(t, w) {
+    const g = this.counter;
+    if (!t) { g.visible = false; return; }
+    g.visible = true;
+    const k = 1 - Math.pow(1 - Math.min(1, t.slide), 3);
+    // 箱（台車）がまだ右にあるうちは、ぶつからないように待つ
+    g.position.set(Math.max((1 - k) * 26, w.bx), 0, t.bz);
+    if (t.shown !== this.ledShown) this.drawLed(t.shown);
+    // 玉の山：数え残りが多いほど高く、数えている間はざわざわ動く
+    const m = this._m, P = this.pilePts, pile = this.pile;
+    if (t.busy || this.pileLevel !== t.level) {
+      this.pileLevel = t.level;
+      const amp = t.busy ? 0.07 : 0;
+      for (let i = 0; i < P.length; i++) {
+        const j = amp ? Math.sin(this.t * 37 + i * 2.3) * amp : 0;
+        m.makeTranslation(P[i][0], t.level + P[i][1] + j, P[i][2] + (amp ? Math.cos(this.t * 29 + i) * amp * 0.6 : 0));
+        pile.setMatrixAt(i, m);
+      }
+      pile.instanceMatrix.needsUpdate = true;
+    }
+    // ランプ
+    this.tallyLamp.material.color.setHex(t.busy ? (Math.floor(this.t * 8) % 2 ? 0x33ff66 : 0x0a3315) : t.paper > 0 ? 0xffd84a : 0x1f6633);
+    // 計数票
+    if (t.paper > 0) {
+      if (!this.paper.visible) { this.drawReceipt(t.score); this.paper.visible = true; }
+      this.paper.scale.y = Math.max(0.001, t.paper);
+    } else this.paper.visible = false;
   }
 
   // ---------- 玉 ----------
@@ -512,8 +671,14 @@ export class Scene3D {
     }
     this.balls.count = n;
     this.balls.instanceMatrix.needsUpdate = true;
-    // 箱
-    this.box.position.set(w.bx, 0, w.bz);
+    // 箱：右の壁の上の外側の角を軸に傾ける。台車は傾けない
+    {
+      const pvx = BOX.w / 2 + BOX.wall, pvy = BOX.h, c = Math.cos(w.rz), s = Math.sin(w.rz);
+      this.box.position.set(w.bx + pvx - (c * pvx - s * pvy), pvy - (s * pvx + c * pvy), w.bz);
+      this.box.rotation.z = w.rz;
+      this.cart.position.set(w.bx, 0, w.bz);
+    }
+    this.updateCounter(st.tally, w);
     // レバー
     this.lever.rotation.x = 0.25 - (st.lever || 0) * 0.6;
     // 目印
@@ -537,7 +702,27 @@ export class Scene3D {
     // カメラ：箱を少し追いかける（斜め上から見下ろす）。後半は箱に寄る
     const cam = this.camera;
     let look, pitch, d;
-    if (st.camMode === 'hand') {
+    if (st.camMode === 'tally' && st.tally) {
+      // 計数：箱と計数機が入るように。傾けるほど箱が高く上がるので引く。上の方は表示パネルのために空ける
+      const k = Math.min(1, Math.max(0, w.rz / TALLY.angle));
+      const C = COUNTER;
+      // 傾いた箱の四隅（山の分だけ上に余裕）と計数機が入る範囲
+      const b = BOX, ho = b.w / 2 + b.wall, pvx = ho, pvy = b.h, c = Math.cos(w.rz), s = Math.sin(w.rz), top = b.h + 2.6 * (1 - k);
+      let x0 = C.x0, x1 = C.x0 + C.w, y1 = 3.4 + 3.2;
+      for (const [lx, ly] of [[-ho, -b.wall], [ho, -b.wall], [-ho, top], [ho, top]]) {
+        const ex = lx - pvx, ey = ly - pvy;
+        const X = w.bx + pvx + c * ex - s * ey, Y = pvy + s * ex + c * ey;
+        if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y > y1) y1 = Y;
+      }
+      x0 -= 0.8; x1 += 0.8; y1 += 0.6;
+      const y0 = FLOOR_Y - 0.4;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
+      const fy = this.portrait ? 0.34 : 0.3;
+      pitch = 0.32;
+      d = Math.max(hw / this.tanH, hh / (1 - fy) / this.tanV) * 1.06;
+      // 手前の面（箱と計数機の前）で収まるように
+      look = new Vector3(cx, cy + fy * d * this.tanV, st.tally.bz + COUNTER.d / 2);
+    } else if (st.camMode === 'hand') {
       const top = Math.max(BOX.h, Math.min(BOX.h + 7, st.heapTop || 0));
       look = new Vector3(w.bx, (BOX.h + top) / 2 + (this.portrait ? 0.4 : 0.8), w.bz + 0.4);
       pitch = 0.95;
@@ -561,6 +746,12 @@ export class Scene3D {
   }
 
   render() { this.renderer.render(this.scene, this.camera); }
+}
+
+function canvasTex(c) {
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
 }
 
 function rr(g, x, y, w, h, r) {

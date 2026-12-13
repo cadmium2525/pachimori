@@ -44,6 +44,29 @@
     <button id="handPlus" class="hb-btn" aria-label="つかむ数を増やす">＋</button>
   </div>
 
+  <div id="tally" hidden>
+    <div class="tl-machine">
+      <div class="tl-top"><span class="tl-name">玉計数機</span><span class="tl-state" id="tallyState">計数中</span><i class="tl-lamp" id="tallyLamp"></i></div>
+      <canvas id="tallyLed" width="600" height="150" aria-label="数えた玉の数"></canvas>
+      <div class="tl-slot"></div>
+    </div>
+    <div class="receipt" id="receipt">
+      <div class="rc-in">
+        <div class="rc-title">計 数 票</div>
+        <div class="rc-sub">パチ盛り！ <span id="rcDate"></span></div>
+        <div class="rc-line"></div>
+        <div class="rc-row rc-big"><span>玉数</span><b id="rcBalls">0</b><i>玉</i></div>
+        <div class="rc-row"><span>山の高さ</span><b id="rcHeight">0.0</b><i>cm</i></div>
+        <div class="rc-row"><span>こぼれ</span><b id="rcSpill">0</b><i>玉</i></div>
+        <div class="rc-line"></div>
+        <div class="rc-rank" id="rcRank"></div>
+        <div class="rc-bar"></div>
+        <div class="rc-thanks">またのご来店をお待ちしております</div>
+      </div>
+    </div>
+  </div>
+  <div id="tallySkip" hidden>タップでスキップ</div>
+
   <div id="msg" aria-live="polite"></div>
   <div id="hint" hidden>押すと玉が出る ／ 押したままスライドでドル箱が動く</div>
 
@@ -67,6 +90,7 @@
       <li>下の <b>−／＋</b> で、一度につかむ数（1〜<span data-hand-max>15</span>玉）を選べます。たくさんつかむと速いけれど、手がふるえて玉が転がり落ちやすい。<b>てっぺんは少しずつ</b>がコツ。</li>
       <li>右上の地図は箱を上から見たもの。<b>青いところ</b>が低く、<b>赤いところ</b>は縁より高く盛れています。</li>
       <li><b>制限時間はありません。</b>満足したら左上の<b>「精算する」</b>で終了。箱に乗っている玉の数がスコアです。こぼした玉が <b data-spill-limit>40</b>個 になると、その場で終了！</li>
+      <li>終わったら、ドル箱を<b>計数機</b>に流し込んで数えます。計数票が出たら結果発表（タップで飛ばせます）。</li>
       <li class="pc">PC：マウスでも同じ操作。キーボードなら 矢印キーで移動、スペースで玉を出す／置く、Enter で手盛りへ、Q・E（数字キー・ホイール）でつかむ数、Esc で精算。</li>
     </ol>
     <button class="btn btn-main" id="howtoClose">わかった！</button>

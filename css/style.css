@@ -203,8 +203,8 @@ html, body {
 
 #howto { justify-content: center; background: rgba(12, 4, 20, 0.92); }
 #howto h2 { margin: 0; font-size: calc(var(--u) * 26); color: var(--gold); }
-#howto ol { text-align: left; margin: 0; padding-left: calc(var(--u) * 20); font-size: calc(var(--u) * 13); line-height: 1.55; }
-#howto li { margin-bottom: calc(var(--u) * 7); }
+#howto ol { text-align: left; margin: 0; padding-left: calc(var(--u) * 20); font-size: calc(var(--u) * 12.5); line-height: 1.5; }
+#howto li { margin-bottom: calc(var(--u) * 5); }
 #howto li b { color: var(--gold); }
 
 #result { gap: calc(var(--u) * 6); }
@@ -236,3 +236,68 @@ html, body {
   cursor: pointer; touch-action: manipulation;
 }
 .icon-btn.off { color: #888; text-decoration: line-through; }
+
+/* ---- 終わったあと：計数機 ---- */
+#stage > #tally, #stage > #tallySkip { pointer-events: none; }
+#tally {
+  position: absolute; left: 50%; top: calc(var(--u) * 12); transform: translateX(-50%);
+  width: calc(var(--u) * 296);
+  display: flex; flex-direction: column; align-items: center;
+}
+.tl-machine {
+  position: relative; z-index: 2; width: 100%;
+  background: linear-gradient(180deg, #f6f1e4 0%, #ddd5c1 100%);
+  border-radius: calc(var(--u) * 12);
+  padding: calc(var(--u) * 8) calc(var(--u) * 12) calc(var(--u) * 9);
+  box-shadow: 0 calc(var(--u) * 4) 0 #8f8774, 0 calc(var(--u) * 8) calc(var(--u) * 24) rgba(0, 0, 0, 0.5);
+  animation: tl-in 0.5s ease-out;
+}
+@keyframes tl-in { from { transform: translateY(-120%); } }
+.tl-top { display: flex; align-items: center; gap: calc(var(--u) * 8); margin-bottom: calc(var(--u) * 6); }
+.tl-name {
+  font-size: calc(var(--u) * 12); font-weight: 900; color: #fff; letter-spacing: 0.25em;
+  background: #c8102e; padding: calc(var(--u) * 2) calc(var(--u) * 6) calc(var(--u) * 2) calc(var(--u) * 9); border-radius: calc(var(--u) * 4);
+}
+.tl-state { flex: 1; text-align: right; font-size: calc(var(--u) * 11); font-weight: 800; color: #6b6352; }
+.tl-lamp {
+  width: calc(var(--u) * 12); height: calc(var(--u) * 12); border-radius: 50%;
+  background: #2b5a36; box-shadow: inset 0 0 calc(var(--u) * 3) rgba(0, 0, 0, 0.5);
+}
+.tl-lamp.on { background: #33ff66; box-shadow: 0 0 calc(var(--u) * 10) #33ff66; animation: blink 0.22s steps(2) infinite; }
+.tl-lamp.done { background: #ffd84a; box-shadow: 0 0 calc(var(--u) * 10) #ffd84a; }
+#tallyLed {
+  display: block; width: 100%; height: calc(var(--u) * 68);
+  background: #0a0503; border-radius: calc(var(--u) * 6); border: calc(var(--u) * 3) solid #2c2b2f;
+}
+.tl-slot { width: 66%; height: calc(var(--u) * 5); margin: calc(var(--u) * 8) auto 0; background: #222; border-radius: 99px; }
+
+/* 計数票（下へ少しずつ出てくる） */
+.receipt {
+  position: relative; z-index: 1; width: 62%; height: 0; margin-top: calc(var(--u) * -10);
+  overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
+  background: #fbfaf4; color: #222;
+  box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0, 0, 0, 0.45);
+  transition: height 1.3s steps(13, end);
+}
+.rc-in { flex: none; padding: calc(var(--u) * 14) calc(var(--u) * 12) calc(var(--u) * 10); font-size: calc(var(--u) * 11); font-weight: 700; }
+.rc-title { text-align: center; font-size: calc(var(--u) * 16); font-weight: 900; letter-spacing: 0.2em; }
+.rc-sub { text-align: center; font-size: calc(var(--u) * 9.5); color: #555; margin-top: calc(var(--u) * 2); }
+.rc-line { border-top: calc(var(--u) * 1.5) dashed #888; margin: calc(var(--u) * 7) 0; }
+.rc-row { display: flex; align-items: baseline; gap: calc(var(--u) * 3); margin: calc(var(--u) * 2) 0; }
+.rc-row span { flex: 1; }
+.rc-row b { font-size: calc(var(--u) * 14); font-variant-numeric: tabular-nums; }
+.rc-row i { font-style: normal; width: calc(var(--u) * 16); }
+.rc-big b { font-size: calc(var(--u) * 24); color: #b0001e; }
+.rc-rank { text-align: center; font-size: calc(var(--u) * 13); font-weight: 900; }
+.rc-bar {
+  height: calc(var(--u) * 22); margin: calc(var(--u) * 7) calc(var(--u) * 6) calc(var(--u) * 4);
+  background: repeating-linear-gradient(90deg, #222 0 2px, transparent 2px 4px, #222 4px 5px, transparent 5px 8px, #222 8px 11px, transparent 11px 12px);
+}
+.rc-thanks { text-align: center; font-size: calc(var(--u) * 8.5); color: #666; }
+
+#tallySkip {
+  position: absolute; left: 50%; bottom: calc(var(--u) * 22); transform: translateX(-50%);
+  font-size: calc(var(--u) * 12); font-weight: 700; white-space: nowrap;
+  background: rgba(0, 0, 0, 0.55); border-radius: 99px; padding: calc(var(--u) * 6) calc(var(--u) * 16);
+  animation: blink 1.4s ease-in-out infinite;
+}
