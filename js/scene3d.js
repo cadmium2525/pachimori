@@ -32,7 +32,7 @@ export class Scene3D {
     s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     s.environmentIntensity = 0.8;
 
-    this.camera = new PerspectiveCamera(50, 9 / 16, 0.5, 200);
+    this.camera = new PerspectiveCamera(50, 9 / 16, 2, 200);  // 手前の面を遠めにして奥行きの精度を上げる（ちらつき防止）
     this.camLook = new Vector3();
 
     // 光
@@ -171,12 +171,12 @@ export class Scene3D {
     this.faceCanvas.width = 384; this.faceCanvas.height = 448;
     this.faceTex = new CanvasTexture(this.faceCanvas);
     this.faceTex.colorSpace = SRGBColorSpace;
-    const face = new Mesh(new PlaneGeometry(11.4, 13.3), new MeshBasicMaterial({ map: this.faceTex }));
-    face.position.set(0, 22, 1.52);
+    const face = new Mesh(new PlaneGeometry(11.4, 13.3), decal(new MeshBasicMaterial({ map: this.faceTex })));
+    face.position.set(0, 22, 1.6);
     m.add(face);
-    // ガラスの縁
+    // ガラスの縁（盤面の少し奥。同じ奥行きに重ねると画面がちらつく）
     const rim = new Mesh(new BoxGeometry(12.2, 14.1, 0.2), chrome);
-    rim.position.set(0, 22, 1.42);
+    rim.position.set(0, 22, 1.44);
     m.add(rim);
     // 上皿
     const upper = new Mesh(new BoxGeometry(11, 1.2, 2.4), red);
@@ -338,8 +338,8 @@ export class Scene3D {
     g.fillText('ホールの持ち出しを禁じます', 256, 106);
     const lt = new CanvasTexture(c);
     lt.colorSpace = SRGBColorSpace;
-    const label = new Mesh(new PlaneGeometry(7, 1.75), new MeshBasicMaterial({ map: lt, transparent: true, color: 0xdddddd }));
-    label.position.set(0, b.h * 0.45, dO + 0.01);
+    const label = new Mesh(new PlaneGeometry(7, 1.75), decal(new MeshBasicMaterial({ map: lt, transparent: true, color: 0xdddddd })));
+    label.position.set(0, b.h * 0.45, dO + 0.02);
     box.add(label);
     // 台車（箱を傾けても台車はそのまま）
     const cart = this.cart = new Group();
@@ -384,9 +384,9 @@ export class Scene3D {
     add(C.w - wt * 2, hh, wt, cx, ym, -zh + wt / 2, cream);
     add(C.w - wt * 2, hh, wt, cx, ym, zh - wt / 2, cream);
     // ホッパーの中（ステンレスの底）と、ふちの金属
-    const floor = new Mesh(new PlaneGeometry(C.w - wt * 2, C.d - wt * 2), new MeshStandardMaterial({ color: 0x55595f, roughness: 0.4, metalness: 0.8 }));
+    const floor = new Mesh(new PlaneGeometry(C.w - wt * 2, C.d - wt * 2), decal(new MeshStandardMaterial({ color: 0x55595f, roughness: 0.4, metalness: 0.8 })));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(cx, yIn + 0.01, 0);
+    floor.position.set(cx, yIn + 0.02, 0);
     floor.receiveShadow = true;
     g.add(floor);
     const lip = 0.32, ly = C.top + 0.06;
@@ -404,8 +404,8 @@ export class Scene3D {
     gc.fillStyle = '#ffe9a8'; gc.fillRect(0, 10, 512, 4); gc.fillRect(0, 114, 512, 4);
     gc.fillStyle = '#fff'; gc.textAlign = 'center'; gc.textBaseline = 'middle';
     gc.font = `900 60px ${FONT}`; gc.fillText('玉 計 数 機', 256, 60);
-    const plate = new Mesh(new PlaneGeometry(5.2, 1.3), new MeshBasicMaterial({ map: canvasTex(c), color: 0xdddddd }));
-    plate.position.set(cx, (yb + C.top) / 2 - 0.2, zh + 0.01);
+    const plate = new Mesh(new PlaneGeometry(5.2, 1.3), decal(new MeshBasicMaterial({ map: canvasTex(c), color: 0xdddddd })));
+    plate.position.set(cx, (yb + C.top) / 2 - 0.2, zh + 0.02);
     g.add(plate);
     // ホッパーの中の玉の山（数えている間ゆれる）
     const pts = [];
@@ -774,7 +774,7 @@ export class Scene3D {
     this.syncWorld(w);
     r.setPixelRatio(1);
     r.setSize(size, size, false);
-    const cam = this.photoCam || (this.photoCam = new PerspectiveCamera(30, 1, 0.5, 200));
+    const cam = this.photoCam || (this.photoCam = new PerspectiveCamera(30, 1, 2, 200));
     const top = Math.max(BOX.h, Math.min(BOX.h + 8, heapTop || 0));
     // 箱が上 2/3 に収まるように（下の帯に得点を書く）
     const look = new Vector3(w.bx + 0.4, top * 0.5 - 2.6, w.bz + 0.4);
@@ -796,6 +796,14 @@ function canvasTex(c) {
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   return t;
+}
+
+/** 面に貼る絵（ラベルなど）。奥の面より必ず手前に描かれるよう、奥行きを少しずらす */
+function decal(mat) {
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -1;
+  mat.polygonOffsetUnits = -4;
+  return mat;
 }
 
 function rr(g, x, y, w, h, r) {

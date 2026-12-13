@@ -730,13 +730,20 @@ function checkDrops(dt) {
   }
 }
 
+let recentPops = [];
 function popAt(x, y, z, text, cls = '') {
   const p = view.project(x, y, z);
   if (!p.ok) return;
+  // 直前の吹き出しと重なるときは、少し上にずらす
+  const now = performance.now(), gap = 26 * U;
+  recentPops = recentPops.filter((q) => now - q.t < 600);
+  let py = p.y;
+  for (let k = 0; k < 6 && recentPops.some((q) => Math.abs(q.x - p.x) < gap * 2.4 && Math.abs(q.y - py) < gap); k++) py -= gap;
+  recentPops.push({ x: p.x, y: py, t: now });
   const e = document.createElement('div');
   e.className = `pop ${cls}`;
   e.textContent = text;
-  e.style.left = `${p.x}px`; e.style.top = `${p.y}px`;
+  e.style.left = `${p.x}px`; e.style.top = `${py}px`;
   e.addEventListener('animationend', () => e.remove());
   ui.pops.appendChild(e);
   while (ui.pops.childElementCount > 24) ui.pops.firstElementChild.remove();
