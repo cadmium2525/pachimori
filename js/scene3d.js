@@ -66,6 +66,7 @@ export class Scene3D {
   }
 
   resize(w, h) {
+    this.viewW = w; this.viewH = h;
     this.renderer.setSize(w, h, false);
     const cam = this.camera;
     cam.aspect = w / h;
@@ -653,12 +654,8 @@ export class Scene3D {
     this.thumb.rotation.x = this.thumb.userData.base * (1 - 0.5 * open);
   }
 
-  /**
-   * st: { world, phase, lever(0〜1), landY（落ちる先の高さ）, shake, camMode, heapTop, hand }
-   */
-  update(st, dt) {
-    this.t += dt;
-    const w = st.world;
+  /** 物理の状態（玉の位置・箱の位置と傾き）を 3D に写す */
+  syncWorld(w) {
     // 玉
     const arr = this.balls.instanceMatrix.array;
     const n = Math.min(w.n, this.balls.instanceMatrix.count);
@@ -678,6 +675,15 @@ export class Scene3D {
       this.box.rotation.z = w.rz;
       this.cart.position.set(w.bx, 0, w.bz);
     }
+  }
+
+  /**
+   * st: { world, phase, lever(0〜1), landY（落ちる先の高さ）, shake, camMode, heapTop, hand }
+   */
+  update(st, dt) {
+    this.t += dt;
+    const w = st.world;
+    this.syncWorld(w);
     this.updateCounter(st.tally, w);
     // レバー
     this.lever.rotation.x = 0.25 - (st.lever || 0) * 0.6;
@@ -733,7 +739,9 @@ export class Scene3D {
       pitch = 0.6;  // 見下ろす角度（ラジアン）
       d = this.camDist || 30;
     }
-    const pos = new Vector3(look.x, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d);
+    // タイトル画面では、ゆっくり左右に回り込む
+    const yaw = st.phase === 'title' ? Math.sin(this.t * 0.16) * 0.42 : 0;
+    const pos = new Vector3(look.x + Math.sin(yaw) * Math.cos(pitch) * d, look.y + Math.sin(pitch) * d, look.z + Math.cos(yaw) * Math.cos(pitch) * d);
     if (!this.camInit) { cam.position.copy(pos); this.camLook.copy(look); this.camInit = true; }
     const a = 1 - Math.exp(-dt * 6);
     cam.position.lerp(pos, a);
@@ -746,6 +754,42 @@ export class Scene3D {
   }
 
   render() { this.renderer.render(this.scene, this.camera); }
+
+  /** 世界の点 → 画面の位置（CSS px） */
+  project(x, y, z) {
+    const v = this._pv || (this._pv = new Vector3());
+    v.set(x, y, z).project(this.camera);
+    return { x: (v.x + 1) / 2 * this.viewW, y: (1 - v.y) / 2 * this.viewH, ok: v.z < 1 };
+  }
+
+  /**
+   * 盛った山の記念写真（正方形）。斜め前の少し上から箱を撮る。
+   * 画面の大きさを一瞬だけ変えて描き、すぐ戻す（同じ処理の中なので画面にはちらつかない）
+   */
+  snapshot(w, heapTop, size = 1080) {
+    const r = this.renderer;
+    const pr = r.getPixelRatio();
+    const hide = [this.handPivot, this.handBalls, this.handDots, this.marker, this.counter].filter((o) => o.visible);
+    hide.forEach((o) => { o.visible = false; });
+    this.syncWorld(w);
+    r.setPixelRatio(1);
+    r.setSize(size, size, false);
+    const cam = this.photoCam || (this.photoCam = new PerspectiveCamera(30, 1, 0.5, 200));
+    const top = Math.max(BOX.h, Math.min(BOX.h + 8, heapTop || 0));
+    // 箱が上 2/3 に収まるように（下の帯に得点を書く）
+    const look = new Vector3(w.bx + 0.4, top * 0.5 - 2.6, w.bz + 0.4);
+    const d = 40, yaw = 0.4, pitch = 0.56;
+    cam.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * d, look.y + Math.sin(pitch) * d, look.z + Math.cos(yaw) * Math.cos(pitch) * d);
+    cam.lookAt(look);
+    r.render(this.scene, cam);
+    const out = document.createElement('canvas');
+    out.width = out.height = size;
+    out.getContext('2d').drawImage(r.domElement, 0, 0, size, size);
+    hide.forEach((o) => { o.visible = true; });
+    r.setPixelRatio(pr);
+    r.setSize(this.viewW, this.viewH, false);
+    return out;
+  }
 }
 
 function canvasTex(c) {

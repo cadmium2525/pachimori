@@ -4,7 +4,7 @@ import { Scene3D } from './scene3d.js';
 import { Sound } from './audio.js';
 import {
   BOX, BOX_HALF_W, BOX_HALF_D, FLOOR_Y, SPOUT, BOX_RANGE_X, BOX_RANGE_Z,
-  HAND_MAX, HAND_START, SPILL_LIMIT, CM_PER_UNIT, PULL_Z, rankOf,
+  HAND_MAX, HAND_START, SPILL_LIMIT, CM_PER_UNIT, PULL_Z, RANKS, rankOf,
 } from './config.js';
 import { HAND_RANGE_X, HAND_RANGE_Z, HAND_OFFSETS, planDrop, dropBalls, handWobble, refillTime } from './hand.js';
 import { COUNTER, TALLY, tiltAngle, backAngle, shakeAngle, catchBalls, clearFootprint } from './tally.js';
@@ -32,7 +32,12 @@ const ui = {
   handbar: $('handbar'), handN: $('handN'), handMinus: $('handMinus'), handPlus: $('handPlus'),
   tally: $('tally'), tallyLed: $('tallyLed'), tallyLamp: $('tallyLamp'), tallyState: $('tallyState'), tallySkip: $('tallySkip'),
   receipt: $('receipt'), rcDate: $('rcDate'), rcBalls: $('rcBalls'), rcHeight: $('rcHeight'), rcSpill: $('rcSpill'), rcRank: $('rcRank'),
+  rankBar: $('rankBar'), scoreBox: document.querySelector('.hud-score'), toast: $('toast'), pops: $('pops'),
+  resPhoto: $('resPhoto'), resPhotoImg: $('resPhotoImg'),
+  photoView: $('photoView'), photoBig: $('photoBig'), photoPost: $('photoPost'), photoSave: $('photoSave'), photoClose: $('photoClose'),
+  flash: $('flash'), confetti: $('confetti'),
 };
+const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif';
 ui.spillMax.textContent = `/${SPILL_LIMIT}`;
 document.querySelectorAll('[data-spill-limit]').forEach((e) => { e.textContent = SPILL_LIMIT; });
 document.querySelectorAll('[data-hand-max]').forEach((e) => { e.textContent = HAND_MAX; });
@@ -94,6 +99,7 @@ function setPhase(p) {
   ui.title.hidden = p !== 'title';
   ui.howto.hidden = p !== 'howto';
   ui.result.hidden = p !== 'result';
+  if (p !== 'result') ui.photoView.hidden = true;
   ui.hud.hidden = !(p === 'countdown' || p === 'play' || p === 'shift' || p === 'hand' || p === 'settle');
   ui.handbar.hidden = !(p === 'shift' || p === 'hand');
   ui.toHand.hidden = p !== 'play';
@@ -136,6 +142,9 @@ function startGame() {
   setHandN(S.hand.n, true);
   S.pouring = false; S.pourHeld = 0; S.pourAcc = 0;
   S.settleFrames = 0; S.final = null; S.shown = {}; S.tally = null;
+  S.rankMax = 0; S.rankT = 0; S.bestT = 0; S.bestDone = false; S.bestAtStart = loadBest().score || 0;
+  S.drops = []; S.spillPop = null; S.photo = null; S.photoFile = null;
+  ui.pops.textContent = '';
   S.everPoured = false;
   setPhase('countdown');
   snd.stopBgm(0.3);
@@ -215,7 +224,131 @@ function finish() {
   if (isNew) saveBest({ score: c, height: Math.max(height, best.height || 0) });
   else if (height > (best.height || 0)) saveBest({ ...best, height });
   ui.msg.className = ''; ui.msg.innerHTML = '';
+  takePhoto(top == null ? 0 : top + R);
   startTally();
+}
+
+// ---------- 記念写真 ----------
+// 数える前に、盛った山を斜め上から 1 枚撮る（結果画面に貼り、画像つきでシェアできる）
+function takePhoto(heapTop) {
+  S.photo = null; S.photoFile = null;
+  try {
+    const shot = view.snapshot(S.world, heapTop);
+    const c = composePhoto(shot, S.final);
+    S.photo = c.toDataURL('image/jpeg', 0.88);
+    c.toBlob((b) => {
+      if (b) S.photoFile = new File([b], `pachimori_${S.final.score}.jpg`, { type: 'image/jpeg' });
+    }, 'image/jpeg', 0.88);
+  } catch (e) { S.photo = null; }
+  ui.flash.classList.remove('go'); void ui.flash.offsetWidth; ui.flash.classList.add('go');
+  snd.play('shutter', { vol: 0.8 });
+}
+
+function composePhoto(shot, f) {
+  const N = shot.width, c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d');
+  const k = N / 1080;
+  g.drawImage(shot, 0, 0);
+  // 周りを少し暗く・下に帯
+  let gr = g.createRadialGradient(N / 2, N * 0.42, N * 0.3, N / 2, N / 2, N * 0.78);
+  gr.addColorStop(0, 'rgba(10,2,20,0)'); gr.addColorStop(1, 'rgba(10,2,20,0.55)');
+  g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  gr = g.createLinearGradient(0, N * 0.62, 0, N);
+  gr.addColorStop(0, 'rgba(12,4,20,0)'); gr.addColorStop(0.42, 'rgba(12,4,20,0.8)'); gr.addColorStop(1, 'rgba(12,4,20,0.94)');
+  g.fillStyle = gr; g.fillRect(0, N * 0.62, N, N * 0.38);
+  gr = g.createLinearGradient(0, 0, 0, N * 0.2);
+  gr.addColorStop(0, 'rgba(12,4,20,0.7)'); gr.addColorStop(1, 'rgba(12,4,20,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, N, N * 0.2);
+  g.textBaseline = 'alphabetic';
+  // ロゴ
+  g.save();
+  g.translate(44 * k, 52 * k);
+  g.rotate(-0.04);
+  g.fillStyle = '#e0123a';
+  roundRect(g, 0, 0, 330 * k, 44 * k, 22 * k); g.fill();
+  g.fillStyle = '#fff'; g.font = `800 ${26 * k}px ${FONT}`; g.textAlign = 'center';
+  g.fillText('ドル箱山盛りチャレンジ', 165 * k, 31 * k);
+  g.restore();
+  goldText(g, 'パチ盛り！', 44 * k, 160 * k, 100 * k, 'left');
+  // 得点
+  const sc = String(f.score);
+  g.font = `900 ${200 * k}px ${FONT}`;
+  const sw = g.measureText(sc).width;
+  g.font = `900 ${72 * k}px ${FONT}`;
+  const uw = g.measureText('玉').width;
+  const x0 = (N - sw - uw - 12 * k) / 2;
+  goldText(g, sc, x0, 900 * k, 200 * k, 'left');
+  g.fillStyle = '#fff'; g.font = `900 ${72 * k}px ${FONT}`; g.textAlign = 'left';
+  g.fillText('玉', x0 + sw + 12 * k, 900 * k);
+  const r = rankOf(f.score);
+  g.textAlign = 'center';
+  g.font = `900 ${56 * k}px ${FONT}`;
+  const rg = g.createLinearGradient(N * 0.3, 0, N * 0.7, 0);
+  rg.addColorStop(0, '#ffe14d'); rg.addColorStop(0.5, '#ff7aa2'); rg.addColorStop(1, '#7ad7ff');
+  g.fillStyle = rg;
+  g.fillText(`【${r[1]}】`, N / 2, 984 * k);
+  g.fillStyle = 'rgba(255,255,255,0.88)'; g.font = `700 ${32 * k}px ${FONT}`;
+  g.fillText(`山の高さ ${f.height.toFixed(1)}cm　こぼれ ${f.spilled}玉`, N / 2, 1040 * k);
+  // 日付
+  const d = new Date(), p2 = (v) => String(v).padStart(2, '0');
+  g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = `700 ${24 * k}px ${FONT}`;
+  g.fillText(`${d.getFullYear()}.${p2(d.getMonth() + 1)}.${p2(d.getDate())}`, N - 40 * k, 60 * k);
+  // 自己ベストのはんこ
+  if (f.isNew && f.score > 0) {
+    g.save();
+    g.translate(N - 180 * k, 150 * k);
+    g.rotate(0.16);
+    g.strokeStyle = '#ff2d55'; g.lineWidth = 8 * k; g.fillStyle = 'rgba(255,45,85,0.18)';
+    roundRect(g, -150 * k, -48 * k, 300 * k, 96 * k, 16 * k); g.fill(); g.stroke();
+    g.fillStyle = '#ff2d55'; g.textAlign = 'center'; g.font = `900 ${46 * k}px ${FONT}`;
+    g.fillText('自己ベスト！', 0, 16 * k);
+    g.restore();
+  }
+  return c;
+}
+
+function goldText(g, text, x, y, size, align) {
+  g.save();
+  g.font = `900 ${size}px ${FONT}`;
+  g.textAlign = align;
+  g.lineJoin = 'round';
+  g.lineWidth = size * 0.12;
+  g.strokeStyle = '#7a0a1c';
+  g.strokeText(text, x, y + size * 0.05);
+  g.strokeText(text, x, y);
+  const gr = g.createLinearGradient(0, y - size * 0.85, 0, y);
+  gr.addColorStop(0, '#fff6b0'); gr.addColorStop(0.4, '#ffd84a'); gr.addColorStop(0.75, '#ff9500'); gr.addColorStop(1, '#ff3d00');
+  g.fillStyle = gr;
+  g.fillText(text, x, y);
+  g.restore();
+}
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+function openPhoto() {
+  if (!S.photo) return;
+  snd.play('button', { vol: 0.5 });
+  ui.photoBig.src = S.photo;
+  ui.photoView.hidden = false;
+}
+
+function savePhoto() {
+  if (!S.photo) return;
+  snd.play('button', { vol: 0.5 });
+  const a = document.createElement('a');
+  a.href = S.photoFile ? URL.createObjectURL(S.photoFile) : S.photo;
+  a.download = `pachimori_${S.final ? S.final.score : 0}.jpg`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  if (S.photoFile) setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
 // ---------- 終わったあと：ドル箱を計数機に流し込んで数える ----------
@@ -357,6 +490,8 @@ function showResult() {
   ui.resHeight.textContent = `${f.height.toFixed(1)}cm`;
   ui.resSpill.textContent = `${f.spilled}玉`;
   ui.resBest.textContent = `${f.best}玉`;
+  ui.resPhoto.hidden = !S.photo;
+  if (S.photo) ui.resPhotoImg.src = S.photo;
   // 数え上げ（計数機で数えたあとなので短く）
   const dur = Math.min(1.2, 0.4 + c / 900);
   const t0 = performance.now();
@@ -377,6 +512,7 @@ function showResult() {
       ui.resComment.textContent = r[2];
       snd.play('fanfare', { vol: 0.8 });
       if (f.isNew && c > 0) { ui.resNew.hidden = false; snd.play('record', { vol: 0.7, when: 1.2 }); }
+      if ((f.isNew && c > 0) || c >= RANKS[3][0]) confetti(c >= RANKS[5][0] ? 260 : 160);
       setTimeout(() => { if (S.phase === 'result') snd.playBgm('bgm_title', 1.5); }, 2200);
     }
   };
@@ -512,7 +648,7 @@ function step(dt) {
       } else if (y[i] < BOX.h - 0.2 && (Math.abs(x[i] - w.bx) > lx || Math.abs(z[i] - w.bz) > lz)) {
         tag[i] = 1;
         // 切り替え中（箱を引き出している間）にこぼれた分は数えない
-        if (active && S.phase !== 'shift') onSpill(x[i]);
+        if (active && S.phase !== 'shift') onSpill(x[i], y[i], z[i]);
       }
     } else {
       w.age[i] += dt;
@@ -560,10 +696,133 @@ function step(dt) {
   }
 
   S.shake = Math.max(0, S.shake - dt * 10);
+  if (S.spillPop) {
+    const sp = S.spillPop;
+    sp.t += dt;
+    if (sp.t >= 0.25) {
+      popAt(sp.x, sp.y + 0.6, sp.z, sp.n > 1 ? `こぼれ ×${sp.n}` : 'こぼれ', 'bad');
+      buzz(30);
+      S.spillPop = null;
+    }
+  }
+  if (S.drops && S.drops.length && (S.phase === 'hand' || S.phase === 'settle')) checkDrops(dt);
 }
 
-function onSpill(sx) {
+// 置いた玉が落ち着いたら「+N」を出す（箱に残った数）
+function checkDrops(dt) {
+  const w = S.world;
+  let map = null;
+  for (let k = S.drops.length - 1; k >= 0; k--) {
+    const d = S.drops[k];
+    d.t += dt;
+    if (d.t < 0.7 || (++d.tick % 6 && d.t < 3)) continue;
+    if (!map) { map = new Map(); for (let i = 0; i < w.n; i++) map.set(w.id[i], i); }
+    let kept = 0, moving = false;
+    for (const id of d.ids) {
+      const i = map.get(id);
+      if (i === undefined || w.tag[i]) continue;
+      kept++;
+      if (!w.sleep[i] && w.speed(i) > 1.5) moving = true;
+    }
+    if (moving && d.t < 3) continue;
+    S.drops.splice(k, 1);
+    if (kept > 0) popAt(d.x, d.y + 0.8, d.z, `+${kept}`, kept === d.ids.length && kept >= 3 ? 'big' : '');
+  }
+}
+
+function popAt(x, y, z, text, cls = '') {
+  const p = view.project(x, y, z);
+  if (!p.ok) return;
+  const e = document.createElement('div');
+  e.className = `pop ${cls}`;
+  e.textContent = text;
+  e.style.left = `${p.x}px`; e.style.top = `${p.y}px`;
+  e.addEventListener('animationend', () => e.remove());
+  ui.pops.appendChild(e);
+  while (ui.pops.childElementCount > 24) ui.pops.firstElementChild.remove();
+}
+
+// スマホの振動（対応している端末だけ）
+function buzz(ms) {
+  if (snd.muted) return;
+  try { navigator.vibrate?.(ms); } catch (e) { /* 対応していない */ }
+}
+
+// 称号到達・自己ベスト更新のお知らせ
+function rankStep(dt) {
+  const sc = S.score;
+  let idx = 0;
+  for (let k = 0; k < RANKS.length; k++) if (sc >= RANKS[k][0]) idx = k;
+  if (idx > S.rankMax) {
+    S.rankT += dt;
+    if (S.rankT > 0.4) {
+      S.rankMax = idx; S.rankT = 0;
+      const next = RANKS[idx + 1];
+      toast(`★【${RANKS[idx][1]}】到達！`, next ? `次は ${next[0]}玉で【${next[1]}】` : '最高の称号！', '');
+      snd.play('rankup', { vol: 0.6 });
+      ui.scoreBox.classList.remove('up'); void ui.scoreBox.offsetWidth; ui.scoreBox.classList.add('up');
+    }
+  } else S.rankT = 0;
+  if (!S.bestDone && S.bestAtStart >= 100 && sc > S.bestAtStart) {
+    S.bestT += dt;
+    if (S.bestT > 0.5) {
+      S.bestDone = true;
+      toast('自己ベスト更新中！', `これまでのベスト ${S.bestAtStart}玉`, 'best');
+      snd.play('rankup', { vol: 0.5, rate: 1.25 });
+    }
+  } else S.bestT = 0;
+}
+
+let toastTimer = 0;
+function toast(main, sub, cls) {
+  const t = ui.toast;
+  t.innerHTML = '';
+  t.append(main);
+  if (sub) { const s2 = document.createElement('small'); s2.textContent = sub; t.append(s2); }
+  t.className = cls;
+  void t.offsetWidth;
+  t.className = `${cls} go`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 2500);
+}
+
+// 紙吹雪（結果発表）
+function confetti(count) {
+  const cv = ui.confetti, g = cv.getContext('2d');
+  const W = cv.width = innerWidth, H = cv.height = innerHeight;
+  const cols = ['#ffd84a', '#ff3d6e', '#4ad7ff', '#7dff8a', '#ffffff', '#ff9a3c', '#c77dff'];
+  const sz = Math.max(5, Math.min(W, H) / 70);
+  const ps = Array.from({ length: count }, () => ({
+    x: Math.random() * W, y: -Math.random() * H * 0.6 - 10,
+    vx: (Math.random() - 0.5) * W * 0.15, vy: H * (0.18 + Math.random() * 0.22),
+    r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 10, s: sz * (0.6 + Math.random() * 0.8),
+    c: cols[(Math.random() * cols.length) | 0], ph: Math.random() * 6.28,
+  }));
+  const t0 = performance.now();
+  let last = t0;
+  const tick = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000), el = (now - t0) / 1000;
+    last = now;
+    g.clearRect(0, 0, W, H);
+    if (el > 5 || S.phase !== 'result') return;
+    g.globalAlpha = el > 4 ? 5 - el : 1;
+    for (const p of ps) {
+      p.x += (p.vx + Math.sin(el * 3 + p.ph) * W * 0.06) * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.scale(1, Math.cos(el * 6 + p.ph));
+      g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s * 0.3, p.s, p.s * 0.6);
+      g.restore();
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function onSpill(sx, sy, sz) {
   S.spilled++;
+  // 吹き出し（続けてこぼれたらまとめる）
+  const sp = S.spillPop;
+  if (sp && sp.t < 0.25) sp.n++;
+  else S.spillPop = { n: 1, x: sx, y: sy, z: sz, t: 0 };
   snd.play('cursor', { vol: 0.35, rate: 0.7 + Math.random() * 0.2, pan: (sx - view.camera.position.x) / 10, gap: 0.05 });
   ui.spillBox.classList.remove('flash'); void ui.spillBox.offsetWidth; ui.spillBox.classList.add('flash');
   if (S.spilled >= SPILL_LIMIT) endGame('spill');
@@ -602,8 +861,13 @@ function dropHand() {
   if (S.phase !== 'hand') return;
   if (h.ready < 1) { h.queued = true; return; }
   if (!h.plan) return;
-  const c = dropBalls(S.world, h.plan);
+  const w = S.world, n0 = w.n;
+  const c = dropBalls(w, h.plan);
   h.placed += c; h.drops++;
+  const ids = [];
+  for (let i = n0; i < w.n; i++) ids.push(w.id[i]);
+  if (ids.length) S.drops.push({ ids, t: 0, tick: 0, x: h.pts[0][0], y: h.plan.top, z: h.pts[0][1] });
+  buzz(8);
   h.ready = 0; h.open = 1; h.queued = false;
   snd.play('chin', { vol: 0.25 + Math.min(0.5, c * 0.04), rate: 1.25 - Math.min(0.4, c * 0.025) });
   if (h.drops === 2) ui.hint.hidden = true;
@@ -634,7 +898,14 @@ function demoStep(dt) {
 // ---------- 表示 ----------
 function updateHud(force = false) {
   const sc = S.score, hh = S.height.toFixed(1), sp = S.spilled;
-  if (force || S.shown.sc !== sc) { ui.score.textContent = sc; S.shown.sc = sc; }
+  if (force || S.shown.sc !== sc) {
+    ui.score.textContent = sc; S.shown.sc = sc;
+    // 次の称号までの進み具合
+    let k = 0;
+    while (k + 1 < RANKS.length && sc >= RANKS[k + 1][0]) k++;
+    const lo = RANKS[k][0], hi = RANKS[k + 1] ? RANKS[k + 1][0] : lo;
+    ui.rankBar.style.width = `${hi > lo ? Math.min(100, ((sc - lo) / (hi - lo)) * 100) : 100}%`;
+  }
   if (force || S.shown.hh !== hh) { ui.heapH.textContent = hh; S.shown.hh = hh; }
   if (force || S.shown.sp !== sp) {
     ui.spill.textContent = sp; S.shown.sp = sp;
@@ -722,7 +993,10 @@ function frame(now) {
   const inGame = S.phase === 'play' || S.phase === 'settle' || S.phase === 'countdown' || S.phase === 'shift' || S.phase === 'hand';
   if (inGame || S.phase === 'title') {
     const { c, top } = countBox();
-    if (inGame) { S.score = c; updateHud(); }
+    if (inGame) {
+      S.score = c; updateHud();
+      if (S.phase === 'play' || S.phase === 'hand') rankStep(dt);
+    }
     S.height = heightOf(top);
     S.heapTop = top == null ? 0 : top + R;
     S.landY = landHeight();
@@ -814,6 +1088,7 @@ window.addEventListener('keydown', (e) => {
   S.keys.add(k);
   if ((k === 'Enter' || k === ' ') && (S.phase === 'title' || S.phase === 'result') && !e.target.closest?.('button')) startGame();
   if (k === 'Enter' && S.phase === 'play') { e.preventDefault(); startShift(); }
+  if (k === 'Escape' && !ui.photoView.hidden) { ui.photoView.hidden = true; return; }
   if (k === 'Escape' && S.phase === 'hand') pressFinish();
   if ((k === 'Enter' || k === ' ' || k === 'Escape') && S.phase === 'tally') { e.preventDefault(); skipTally(); }
   if (S.phase === 'hand' || S.phase === 'shift') {
@@ -843,6 +1118,10 @@ $('howtoBtn').addEventListener('click', () => {
 $('howtoClose').addEventListener('click', () => { snd.play('button', { vol: 0.5 }); setPhase('title'); });
 $('toTitleBtn').addEventListener('click', () => { snd.play('button', { vol: 0.5 }); toTitle(); });
 $('shareBtn').addEventListener('click', share);
+ui.resPhoto.addEventListener('click', openPhoto);
+ui.photoSave.addEventListener('click', savePhoto);
+ui.photoPost.addEventListener('click', () => { snd.play('button', { vol: 0.5 }); postText(); });
+ui.photoClose.addEventListener('click', () => { snd.play('button', { vol: 0.5 }); ui.photoView.hidden = true; });
 ui.toHand.addEventListener('click', () => { snd.unlock(); startShift(); });
 // 精算は 2 回押しで（うっかり押しても終わらないように）
 let finishArm = 0;
@@ -879,17 +1158,29 @@ for (const [btn, d] of [[ui.handMinus, -1], [ui.handPlus, 1]]) {
 // タイトルでどこかを触ったら BGM を鳴らす
 ui.title.addEventListener('pointerdown', () => { snd.unlock(); if (S.phase === 'title') snd.playBgm('bgm_title'); });
 
-function share() {
+function shareText() {
   const f = S.final || { score: 0, height: 0, spilled: 0 };
   const r = rankOf(f.score);
-  const url = location.href.split('#')[0].split('?')[0];
-  const text = `パチ盛り！でドル箱に ${f.score}玉 盛った！【${r[1]}】\n山の高さ ${f.height.toFixed(1)}cm ／ こぼれ ${f.spilled}玉\n#パチ盛り`;
+  return `パチ盛り！でドル箱に ${f.score}玉 盛った！【${r[1]}】\n山の高さ ${f.height.toFixed(1)}cm ／ こぼれ ${f.spilled}玉\n#パチ盛り`;
+}
+function shareUrl() { return location.href.split('#')[0].split('?')[0]; }
+
+// 画像つきでシェアできる端末はそのまま。できないとき（PC など）は写真を開いて「保存」「ポスト」を選べるように
+function share() {
   snd.play('button', { vol: 0.5 });
-  if (navigator.share) {
-    navigator.share({ text, url }).catch(() => {});
-  } else {
-    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener');
+  const file = S.photoFile;
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], text: `${shareText()}\n${shareUrl()}` }).catch(() => {});
+    return;
   }
+  if (S.photo) { openPhoto(); return; }
+  postText();
+}
+
+function postText() {
+  const text = shareText(), url = shareUrl();
+  if (navigator.share) navigator.share({ text, url }).catch(() => {});
+  else window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener');
 }
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -901,7 +1192,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 // 確認用（?debug）
 if (/[?&]debug\b/.test(location.search)) window.__pachi = {
-  S, startGame, endGame, countBox, view, perf, startShift, dropHand, setHandN, skipTally,
+  S, startGame, endGame, countBox, view, perf, startShift, dropHand, setHandN, skipTally, toast, confetti, popAt,
   // 早送り（描画せずに sec 秒ぶん進める）
   ff(sec) { for (let i = 0; i < sec * 60; i++) step(STEP); },
 };

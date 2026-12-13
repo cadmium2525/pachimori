@@ -23,10 +23,13 @@
 </head>
 <body>
 <canvas id="cv" aria-label="ゲーム画面"></canvas>
+<div id="pops" aria-hidden="true"></div>
 <div id="stage">
 
   <div id="hud" hidden>
-    <div class="hud-box hud-score"><span class="lbl">盛り玉</span><b id="hudScore">0</b></div>
+    <div class="hud-box hud-score"><span class="lbl">盛り玉</span><b id="hudScore">0</b>
+      <div class="meter gold" title="次の称号まで"><i id="rankBar"></i></div>
+    </div>
     <div class="hud-box hud-height"><span class="lbl">山</span><b id="hudHeight">0.0</b><small>cm</small></div>
     <div class="hud-box hud-spill"><span class="lbl">こぼれ</span><b id="hudSpill">0</b><small id="hudSpillMax">/40</small>
       <div class="meter"><i id="spillBar"></i></div>
@@ -67,6 +70,7 @@
   </div>
   <div id="tallySkip" hidden>タップでスキップ</div>
 
+  <div id="toast" aria-live="polite"></div>
   <div id="msg" aria-live="polite"></div>
   <div id="hint" hidden>押すと玉が出る ／ 押したままスライドでドル箱が動く</div>
 
@@ -97,6 +101,7 @@
   </section>
 
   <section id="result" class="screen" hidden>
+    <button class="res-photo" id="resPhoto" hidden aria-label="記念写真を見る"><img id="resPhotoImg" alt="盛った山の記念写真"><span>記念写真</span></button>
     <div class="res-head" id="resHead">結果</div>
     <div class="res-score"><b id="resScore">0</b><span>玉</span></div>
     <div class="res-rank" id="resRank"></div>
@@ -114,8 +119,20 @@
     </div>
   </section>
 
+  <section id="photoView" class="screen" hidden>
+    <h2>記念写真</h2>
+    <img id="photoBig" alt="盛った山の記念写真">
+    <div class="row">
+      <button class="btn btn-share" id="photoPost">ポストする</button>
+      <button class="btn btn-sub" id="photoSave">画像を保存</button>
+    </div>
+    <button class="btn btn-sub" id="photoClose">閉じる</button>
+  </section>
+
   <button id="muteBtn" class="icon-btn" aria-label="音のオン・オフ">♪</button>
 </div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div id="flash" aria-hidden="true"></div>
 <noscript>このゲームを遊ぶには JavaScript を有効にしてください。</noscript>
 <script type="module" src="js/main.js"></script>
 </body>

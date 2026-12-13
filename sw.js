@@ -1,5 +1,5 @@
 // オフライン用：ネットにつながるときは最新を、つながらないときは保存しておいたものを返す
-const CACHE = 'pachimori-v4';
+const CACHE = 'pachimori-v5';
 const CORE = [
   './', 'index.html', 'css/style.css',
   'js/main.js', 'js/physics3d.js', 'js/scene3d.js', 'js/hand.js', 'js/tally.js', 'js/seg7.js', 'js/audio.js', 'js/config.js', 'lib/three.min.js',
@@ -8,7 +8,7 @@ const CORE = [
   'assets/audio/se_chin.mp3', 'assets/audio/se_jara.mp3', 'assets/audio/se_shake.mp3', 'assets/audio/se_countdown.mp3',
   'assets/audio/se_timeup.mp3', 'assets/audio/se_zannen.mp3', 'assets/audio/se_coin.mp3', 'assets/audio/se_fanfare.mp3',
   'assets/audio/se_record.mp3', 'assets/audio/se_button.mp3', 'assets/audio/se_cursor.mp3', 'assets/audio/se_phase.mp3',
-  'assets/audio/se_count.mp3', 'assets/audio/se_print.mp3',
+  'assets/audio/se_count.mp3', 'assets/audio/se_print.mp3', 'assets/audio/se_shutter.mp3', 'assets/audio/se_rankup.mp3',
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
