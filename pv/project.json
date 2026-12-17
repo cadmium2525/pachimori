@@ -1,0 +1,1084 @@
+{
+ "version": 1,
+ "name": "パチ盛り！ PV",
+ "width": 1080,
+ "height": 1920,
+ "fps": 30,
+ "background": "#000000",
+ "fadeOut": 0.8,
+ "media": {
+  "01_title": {
+   "name": "pachimori_01_title.mp4"
+  },
+  "02_pour": {
+   "name": "pachimori_02_pour.mp4"
+  },
+  "03_fill": {
+   "name": "pachimori_03_fill.mp4"
+  },
+  "04_shift": {
+   "name": "pachimori_04_shift.mp4"
+  },
+  "05_hand": {
+   "name": "pachimori_05_hand.mp4"
+  },
+  "06_rank": {
+   "name": "pachimori_06_rank.mp4"
+  },
+  "07_hand2": {
+   "name": "pachimori_07_hand2.mp4"
+  },
+  "08_tally": {
+   "name": "pachimori_08_tally.mp4"
+  },
+  "bgm_game": {
+   "name": "bgm_game.mp3"
+  },
+  "bgm_hand": {
+   "name": "bgm_hand.mp3"
+  },
+  "bgm_title": {
+   "name": "bgm_title.mp3"
+  },
+  "se_countdown": {
+   "name": "se_countdown.mp3"
+  },
+  "se_jara": {
+   "name": "se_jara.mp3"
+  },
+  "se_chin": {
+   "name": "se_chin.mp3"
+  },
+  "se_phase": {
+   "name": "se_phase.mp3"
+  },
+  "se_count": {
+   "name": "se_count.mp3"
+  },
+  "se_print": {
+   "name": "se_print.mp3"
+  },
+  "se_fanfare": {
+   "name": "se_fanfare.mp3"
+  },
+  "se_record": {
+   "name": "se_record.mp3"
+  },
+  "se_shutter": {
+   "name": "se_shutter.mp3"
+  },
+  "se_rankup": {
+   "name": "se_rankup.mp3"
+  },
+  "se_timeup": {
+   "name": "se_timeup.mp3"
+  },
+  "se_coin": {
+   "name": "se_coin.mp3"
+  },
+  "se_shake": {
+   "name": "se_shake.mp3"
+  }
+ },
+ "clips": [
+  {
+   "media": "07_hand2",
+   "in": 0,
+   "out": 1.5,
+   "speed": 0.7,
+   "transition": {
+    "type": "black",
+    "duration": 0.35
+   }
+  },
+  {
+   "media": "01_title",
+   "in": 0.3,
+   "out": 2.8,
+   "transition": {
+    "type": "white",
+    "duration": 0.3
+   }
+  },
+  {
+   "media": "02_pour",
+   "in": 0.9,
+   "out": 4.4,
+   "transition": {
+    "type": "none",
+    "duration": 0
+   }
+  },
+  {
+   "media": "03_fill",
+   "in": 0,
+   "out": 4.4,
+   "speed": 1.25
+  },
+  {
+   "media": "04_shift",
+   "in": 0,
+   "out": 3.33,
+   "speed": 1.2,
+   "transition": {
+    "type": "none",
+    "duration": 0
+   }
+  },
+  {
+   "media": "05_hand",
+   "in": 0.6,
+   "out": 7.4,
+   "speed": 1.4
+  },
+  {
+   "media": "06_rank",
+   "in": 1.6,
+   "out": 6.4,
+   "speed": 1.3
+  },
+  {
+   "media": "08_tally",
+   "in": 4.0,
+   "out": 13.633,
+   "speed": 1.6,
+   "transition": {
+    "type": "none",
+    "duration": 0
+   }
+  },
+  {
+   "media": "08_tally",
+   "in": 13.633,
+   "out": 17.933
+  },
+  {
+   "media": "01_title",
+   "in": 2.667,
+   "out": 6.667,
+   "transition": {
+    "type": "fade",
+    "duration": 0.5
+   }
+  }
+ ],
+ "texts": [
+  {
+   "text": "ドル箱に",
+   "start": 0.15,
+   "end": 2.143,
+   "style": "telop",
+   "font": "rounded",
+   "size": 0.07,
+   "y": 0.705,
+   "anim": "slide"
+  },
+  {
+   "text": "どこまで盛れる！？",
+   "start": 0.75,
+   "end": 2.143,
+   "style": "gold",
+   "font": "rounded",
+   "size": 0.088,
+   "y": 0.785,
+   "anim": "pop"
+  },
+  {
+   "text": "3D ドル箱山盛りゲーム",
+   "start": 2.643,
+   "end": 4.643,
+   "font": "rounded",
+   "size": 0.05,
+   "color": "#ffffff",
+   "stroke": null,
+   "bg": "rgba(0,0,0,0.55)",
+   "y": 0.66,
+   "anim": "fade"
+  },
+  {
+   "text": "STEP 1",
+   "start": 4.843,
+   "end": 10.343,
+   "font": "rounded",
+   "size": 0.042,
+   "color": "#ffffff",
+   "stroke": null,
+   "bg": "rgba(224,18,58,0.94)",
+   "y": 0.278,
+   "anim": "slide"
+  },
+  {
+   "text": "出玉をドル箱で受けとめる",
+   "start": 4.923,
+   "end": 10.343,
+   "font": "rounded",
+   "size": 0.072,
+   "color": "#ffffff",
+   "stroke": "#7a0016",
+   "strokeWidth": 0.2,
+   "strokes": [
+    {
+     "color": "#ffffff",
+     "width": 0.34
+    }
+   ],
+   "y": 0.34,
+   "anim": "pop"
+  },
+  {
+   "text": "押すと出る・スライドで箱が動く",
+   "start": 8.393,
+   "end": 11.663,
+   "font": "rounded",
+   "size": 0.05,
+   "style": "telop",
+   "y": 0.43,
+   "anim": "fade"
+  },
+  {
+   "text": "STEP 2",
+   "start": 12.163,
+   "end": 14.788,
+   "font": "rounded",
+   "size": 0.042,
+   "color": "#ffffff",
+   "stroke": null,
+   "bg": "rgba(224,18,58,0.94)",
+   "y": 0.748,
+   "anim": "slide"
+  },
+  {
+   "text": "後半は“手盛り”で勝負",
+   "start": 12.243,
+   "end": 14.788,
+   "font": "rounded",
+   "size": 0.072,
+   "color": "#ffffff",
+   "stroke": "#7a0016",
+   "strokeWidth": 0.2,
+   "strokes": [
+    {
+     "color": "#ffffff",
+     "width": 0.34
+    }
+   ],
+   "y": 0.81,
+   "anim": "pop"
+  },
+  {
+   "text": "1〜15玉つかんで",
+   "start": 14.652,
+   "end": 17.088,
+   "font": "rounded",
+   "size": 0.068,
+   "style": "telop",
+   "y": 0.72,
+   "anim": "pop"
+  },
+  {
+   "text": "そっと置く",
+   "start": 14.938,
+   "end": 17.088,
+   "style": "yellow",
+   "font": "rounded",
+   "size": 0.085,
+   "y": 0.8,
+   "anim": "pop"
+  },
+  {
+   "text": "こぼすと減る…！",
+   "start": 17.188,
+   "end": 19.295,
+   "style": "double",
+   "font": "rounded",
+   "size": 0.08,
+   "y": 0.76,
+   "anim": "pop"
+  },
+  {
+   "text": "高く盛るほど",
+   "start": 20.564,
+   "end": 22.987,
+   "font": "rounded",
+   "size": 0.066,
+   "style": "telop",
+   "y": 0.72,
+   "anim": "pop"
+  },
+  {
+   "text": "称号アップ！",
+   "start": 20.864,
+   "end": 22.987,
+   "style": "pop3d",
+   "font": "rounded",
+   "size": 0.1,
+   "y": 0.805,
+   "anim": "pop"
+  },
+  {
+   "text": "STEP 3",
+   "start": 24.125,
+   "end": 27.425,
+   "font": "rounded",
+   "size": 0.042,
+   "color": "#ffffff",
+   "stroke": null,
+   "bg": "rgba(224,18,58,0.94)",
+   "y": 0.21800000000000003,
+   "anim": "slide"
+  },
+  {
+   "text": "計数機でジャラジャラ精算",
+   "start": 24.205,
+   "end": 27.425,
+   "font": "rounded",
+   "size": 0.072,
+   "color": "#ffffff",
+   "stroke": "#7a0016",
+   "strokeWidth": 0.2,
+   "strokes": [
+    {
+     "color": "#ffffff",
+     "width": 0.34
+    }
+   ],
+   "y": 0.28,
+   "anim": "pop"
+  },
+  {
+   "text": "記念写真も\n撮れる！",
+   "start": 30.608,
+   "end": 33.308,
+   "font": "rounded",
+   "size": 0.036,
+   "color": "#ffffff",
+   "stroke": null,
+   "bg": "rgba(224,18,58,0.94)",
+   "x": 0.15,
+   "y": 0.15,
+   "rotation": -8,
+   "anim": "pop"
+  },
+  {
+   "text": "スマホ・PCのブラウザで",
+   "start": 33.108,
+   "end": 36.808,
+   "font": "rounded",
+   "size": 0.055,
+   "style": "telop",
+   "y": 0.63,
+   "anim": "fade"
+  },
+  {
+   "text": "いますぐ無料で遊べる！",
+   "start": 33.358,
+   "end": 36.808,
+   "style": "yellow",
+   "font": "rounded",
+   "size": 0.075,
+   "y": 0.7,
+   "anim": "pop"
+  },
+  {
+   "text": "cadmium2525.github.io/pachimori",
+   "start": 33.708,
+   "end": 36.808,
+   "style": "label",
+   "font": "rounded",
+   "size": 0.046,
+   "color": "#111111",
+   "stroke": null,
+   "bg": "#ffe14d",
+   "y": 0.8,
+   "anim": "slide"
+  },
+  {
+   "text": "#パチ盛り",
+   "start": 33.908,
+   "end": 36.808,
+   "font": "rounded",
+   "size": 0.05,
+   "color": "#ffffff",
+   "stroke": "#e0123a",
+   "strokeWidth": 0.25,
+   "y": 0.87,
+   "anim": "fade"
+  }
+ ],
+ "shapes": [
+  {
+   "kind": "arrow",
+   "start": 30.808,
+   "end": 33.30814102564103,
+   "x": 0.255,
+   "y": 0.2,
+   "w": 0.075,
+   "h": 0.045,
+   "rotation": -15,
+   "fill": "#ffe14d",
+   "anim": "pop",
+   "loop": "float"
+  }
+ ],
+ "effects": [],
+ "audios": [
+  {
+   "media": "bgm_game",
+   "start": 0,
+   "in": 0,
+   "out": 11.662857142857142,
+   "volume": 0.42,
+   "fadeIn": 0.3,
+   "fadeOut": 0.5
+  },
+  {
+   "media": "bgm_hand",
+   "start": 13.063,
+   "in": 0,
+   "out": 9.924,
+   "volume": 0.45,
+   "fadeIn": 0.4,
+   "fadeOut": 0.4
+  },
+  {
+   "sfx": {
+    "preset": "dodon"
+   },
+   "start": 0.75,
+   "volume": 0.7
+  },
+  {
+   "sfx": {
+    "preset": "kiran"
+   },
+   "start": 2.193,
+   "volume": 0.5
+  },
+  {
+   "media": "se_countdown",
+   "start": 4.643,
+   "volume": 0.7,
+   "fadeOut": 0,
+   "in": 1.9
+  },
+  {
+   "sfx": {
+    "preset": "pop"
+   },
+   "start": 4.843,
+   "volume": 0.4
+  },
+  {
+   "media": "se_jara",
+   "start": 5.743,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 5.933,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 6.123,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 6.313,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 6.503,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 6.693,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 6.883,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 7.073,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 7.263,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 7.453,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 7.643,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 7.833,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 8.023,
+   "volume": 0.5,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 8.143,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 8.313,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 8.483,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 8.653,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 8.823,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 8.993,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 9.163,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 9.333,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 9.503,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 9.673,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 9.843,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 10.013,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 10.183,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 10.353,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 10.523,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 10.693,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 10.863,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 11.033,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 11.203,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 11.373,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 11.543,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_phase",
+   "start": 11.663,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "sfx": {
+    "preset": "pop"
+   },
+   "start": 12.163,
+   "volume": 0.4
+  },
+  {
+   "media": "se_chin",
+   "start": 14.89,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_chin",
+   "start": 15.985,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_chin",
+   "start": 17.128,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_chin",
+   "start": 17.628,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_chin",
+   "start": 18.2,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_chin",
+   "start": 19.105,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "sfx": {
+    "preset": "hyuu"
+   },
+   "start": 17.088,
+   "volume": 0.45
+  },
+  {
+   "media": "se_chin",
+   "start": 19.654,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_chin",
+   "start": 20.654,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_chin",
+   "start": 21.68,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_chin",
+   "start": 22.654,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_rankup",
+   "start": 20.964,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_shutter",
+   "start": 23.612,
+   "volume": 0.7,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 24.737,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 24.857,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 24.977,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 25.097,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 25.217,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 25.337,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 25.457,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 25.577,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 25.697,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 25.817,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 25.937,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 26.057,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 26.177,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 26.297,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 26.417,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_jara",
+   "start": 26.537,
+   "volume": 0.55,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 24.675,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 24.756,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 24.838,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 24.919,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.0,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.081,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.163,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.244,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.325,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.406,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.488,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.569,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.65,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.731,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.813,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.894,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 25.975,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 26.056,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 26.138,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 26.219,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 26.3,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 26.381,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 26.463,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 26.544,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 26.625,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_count",
+   "start": 26.706,
+   "volume": 0.45,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_print",
+   "start": 27.425,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "sfx": {
+    "preset": "pop"
+   },
+   "start": 24.125,
+   "volume": 0.4
+  },
+  {
+   "media": "se_coin",
+   "start": 29.108,
+   "volume": 0.35,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_coin",
+   "start": 29.408,
+   "volume": 0.35,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_coin",
+   "start": 29.708,
+   "volume": 0.35,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_coin",
+   "start": 29.958,
+   "volume": 0.35,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_fanfare",
+   "start": 30.138,
+   "volume": 0.75,
+   "fadeOut": 0
+  },
+  {
+   "media": "se_record",
+   "start": 31.338,
+   "volume": 0.6,
+   "fadeOut": 0
+  },
+  {
+   "sfx": {
+    "preset": "kettei"
+   },
+   "start": 33.358,
+   "volume": 0.45
+  },
+  {
+   "media": "bgm_title",
+   "start": 32.808,
+   "in": 0,
+   "volume": 0.45,
+   "fadeIn": 0.6,
+   "fadeOut": 1.2
+  }
+ ]
+}

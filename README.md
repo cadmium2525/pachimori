@@ -74,6 +74,7 @@ python3 -m http.server 8000
 | `audio-src/` | 音の元データ（かなでるの JSON）と書き出しスクリプト |
 | `tools/build-three.sh` | `lib/three.min.js` を作り直すスクリプト |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA（オフライン・ホーム画面追加） |
+| `pv/` | X 投稿用の PV（`pachimori_pv.mp4`）と、つなぐ の編集データ・撮影スクリプト（`pv/README.md`） |
 
 ## BGM・効果音の作り直し
 
